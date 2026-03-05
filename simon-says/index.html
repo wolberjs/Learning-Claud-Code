@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simon Says</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <h1>Simon Says</h1>
+
+    <div class="scoreboard">
+      <span>Level: <strong id="level">—</strong></span>
+      <span>Best: <strong id="best">0</strong></span>
+    </div>
+
+    <div class="board">
+      <button class="pad" id="green"  data-color="green"></button>
+      <button class="pad" id="red"    data-color="red"></button>
+      <button class="pad" id="yellow" data-color="yellow"></button>
+      <button class="pad" id="blue"   data-color="blue"></button>
+    </div>
+
+    <div class="status" id="status">Press Start to play</div>
+    <button class="start-btn" id="startBtn">Start</button>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
