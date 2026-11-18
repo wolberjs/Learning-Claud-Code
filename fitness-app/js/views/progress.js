@@ -1,0 +1,130 @@
+import { state } from '../store.js';
+import { sessionMetrics, sortedWorkouts, setText, wUnit, dUnit } from '../workouts.js';
+import { esc, fmtDate, todayStr, weekStart, addDays, round, fmtSecs } from '../util.js';
+import { lineChart, barChart } from '../charts.js';
+import { render as rerender } from '../app.js';
+
+let selected = null;
+let metric = null;
+
+const METRICS = {
+  strength: [
+    ['e1rm', 'Est. 1-rep max', () => wUnit()],
+    ['topWeight', 'Heaviest set', () => wUnit()],
+    ['volume', 'Volume', () => wUnit()],
+    ['maxReps', 'Most reps', () => 'reps'],
+  ],
+  bodyweight: [
+    ['maxReps', 'Most reps', () => 'reps'],
+    ['totalReps', 'Total reps', () => 'reps'],
+  ],
+  timed: [
+    ['maxSecs', 'Longest set', () => 's'],
+    ['totalSecs', 'Total time', () => 's'],
+  ],
+  cardio: [
+    ['distance', 'Distance', () => dUnit()],
+    ['minutes', 'Duration', () => 'min'],
+    ['pace', 'Pace', () => `min/${dUnit()}`],
+  ],
+};
+const LOWER_IS_BETTER = new Set(['pace']);
+
+// exerciseId -> [{ date, ex }] oldest first
+function history() {
+  const map = new Map();
+  for (const w of [...sortedWorkouts()].reverse()) {
+    for (const ex of w.exercises) {
+      if (!map.has(ex.exerciseId)) map.set(ex.exerciseId, { name: ex.name, kind: ex.kind, sessions: [], lastDate: w.date });
+      const h = map.get(ex.exerciseId);
+      h.sessions.push({ date: w.date, ex });
+      h.lastDate = w.date;
+      h.name = ex.name;
+    }
+  }
+  return map;
+}
+
+function groupFor(h) {
+  if (h.kind === 'cardio' || h.kind === 'timed') return h.kind;
+  const weighted = h.sessions.some((s) => s.ex.sets.some((x) => x.weight));
+  return weighted ? 'strength' : 'bodyweight';
+}
+
+function fmtVal(key, v) {
+  if (v == null) return '—';
+  if (key === 'pace') return `${fmtSecs(v * 60)} /${dUnit()}`;
+  if (key === 'maxSecs' || key === 'totalSecs') return v >= 120 ? fmtSecs(v) : `${v}s`;
+  return `${round(v, 1).toLocaleString()}`;
+}
+
+export function render() {
+  const hist = history();
+  const today = todayStr();
+  const thisWeek = weekStart(today);
+  const weeks = Array.from({ length: 12 }, (_, i) => addDays(thisWeek, -7 * (11 - i)));
+  const counts = weeks.map((wk) => ({ label: fmtDate(wk, { month: 'numeric', day: 'numeric' }), value: state.workouts.filter((w) => weekStart(w.date) === wk).length }));
+
+  if (!hist.size) {
+    return `<section class="card"><h3>Workouts per week</h3>${barChart(counts, { label: 'Workouts per week' })}</section>
+      <section class="card center"><p class="muted">Log a few workouts and your progress for each lift and activity will appear here.</p><a class="btn primary" href="#/train">Start training</a></section>`;
+  }
+
+  const ids = [...hist.keys()].sort((a, b) => hist.get(b).lastDate.localeCompare(hist.get(a).lastDate));
+  if (!hist.has(selected)) selected = ids[0];
+  const h = hist.get(selected);
+  const group = groupFor(h);
+  const metrics = METRICS[group];
+  if (!metrics.some(([k]) => k === metric)) metric = metrics[0][0];
+  const [, mLabel, mUnit] = metrics.find(([k]) => k === metric);
+
+  const lowerBetter = LOWER_IS_BETTER.has(metric);
+  let best = null;
+  const points = [];
+  for (const s of h.sessions) {
+    const v = sessionMetrics(s.ex)[metric];
+    if (v == null || (v === 0 && metric !== 'volume')) continue;
+    const pr = best == null || (lowerBetter ? v < best : v > best);
+    if (pr) best = v;
+    points.push({ date: s.date, value: v, pr });
+  }
+  const first = points[0]?.value, last = points[points.length - 1]?.value;
+  const change = points.length > 1 ? last - first : null;
+  const pct = change != null && first ? (change / first) * 100 : null;
+  const improving = change != null && (lowerBetter ? change < 0 : change > 0);
+
+  return `
+    <section class="card">
+      <label>Exercise
+        <select data-change="pick">${ids.map((id) => `<option value="${esc(id)}" ${id === selected ? 'selected' : ''}>${esc(hist.get(id).name)} (${hist.get(id).sessions.length})</option>`).join('')}</select>
+      </label>
+      <div class="chip-row">${metrics.map(([k, l]) => `<button class="chip ${k === metric ? 'on' : ''}" data-action="metric" data-k="${k}">${esc(l)}</button>`).join('')}</div>
+      ${lineChart(points, { unit: mUnit(), label: mLabel })}
+      <div class="stats compact">
+        <div class="stat"><b>${fmtVal(metric, best)}</b><span>Best ${metric === 'pace' ? '' : esc(mUnit())}</span></div>
+        <div class="stat"><b>${fmtVal(metric, last)}</b><span>Latest</span></div>
+        <div class="stat"><b class="${change == null ? '' : improving ? 'up' : 'down'}">${change == null ? '—' : `${change > 0 ? '+' : ''}${metric === 'pace' ? round(change, 2) : round(change, 1)}`}</b><span>${pct != null ? `${pct > 0 ? '+' : ''}${round(pct, 0)}% ` : ''}since first</span></div>
+      </div>
+      <p class="muted small">● Larger dots mark a new personal record.${group === 'strength' ? ' Est. 1-rep max uses the Epley formula, so it compares sets with different rep counts.' : ''}</p>
+    </section>
+    <section class="card">
+      <h3>Sessions</h3>
+      <table class="table">
+        <thead><tr><th>Date</th><th>Sets</th><th class="right">${esc(mLabel)}</th></tr></thead>
+        <tbody>
+          ${[...h.sessions].reverse().map((s) => `<tr><td>${esc(fmtDate(s.date))}</td><td class="small">${esc(s.ex.sets.map((x) => setText(s.ex, x)).join(', '))}</td><td class="right">${fmtVal(metric, sessionMetrics(s.ex)[metric])}</td></tr>`).join('')}
+        </tbody>
+      </table>
+    </section>
+    <section class="card">
+      <h3>Workouts per week</h3>
+      ${barChart(counts, { label: 'Workouts per week' })}
+    </section>`;
+}
+
+export const actions = {
+  metric: (el) => { metric = el.dataset.k; rerender(); },
+};
+export const changes = {
+  pick: (el) => { selected = el.value; metric = null; rerender(); },
+};
