@@ -1,6 +1,6 @@
 // Offline support: cache the app shell, serve from cache, refresh in the background.
 // Bump VERSION whenever you change app files so phones pick up the update.
-const VERSION = 'fitlog-v4';
+const VERSION = 'fitlog-v5';
 const FILES = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './js/app.js', './js/store.js', './js/util.js', './js/data.js', './js/charts.js', './js/calendar.js', './js/workouts.js', './js/timer.js',

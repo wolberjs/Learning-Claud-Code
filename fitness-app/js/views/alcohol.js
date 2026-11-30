@@ -150,7 +150,7 @@ function openSpendSettings() {
     <div class="sheet-head"><h3>Alcohol spending</h3><button class="icon-btn" data-action="close">✕</button></div>
     <p class="muted small">Enter what you used to spend on average. Savings are counted from the start date.</p>
     <div class="grid2">
-      <label>Average spend ($) <input id="s-amount" type="number" inputmode="decimal" min="0" step="any" value="${s.amount ?? ''}" placeholder="e.g. 60" autofocus></label>
+      <label>Average spend ($) <input id="s-amount" type="number" inputmode="decimal" min="0" step="any" value="${s.amount ?? 60}" placeholder="e.g. 60" autofocus></label>
       <label>Per <select id="s-period">${Object.keys(PERIOD_LABEL).map((p) => `<option value="${p}" ${p === s.period ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
     </div>
     <label>Start counting from <input id="s-start" type="date" max="${todayStr()}" value="${esc(s.startDate || todayStr())}"></label>
