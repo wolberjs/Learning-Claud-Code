@@ -230,7 +230,7 @@ details.workout[open] summary { margin-bottom: 6px; }
 /* Tab bar */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-template-columns: repeat(4, 1fr);
   padding: 6px 4px var(--tab-pad);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
@@ -304,3 +304,12 @@ ul.wod li:first-child { color: var(--muted); }
 .timer-btns { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
 .timer-btns .btn:disabled { opacity: 0.5; }
 .plan-list ul.wod li { display: block; border: 0; padding: 2px 0; }
+
+/* Train tab: plan sessions */
+.back-link { display: inline-block; margin: 0 0 10px; }
+.two-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+details.session { border-top: 1px solid var(--border); padding: 10px 0; }
+details.session summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; }
+details.session summary::-webkit-details-marker { display: none; }
+details.session[open] summary .muted { color: var(--accent); }
+p.warn.card { color: var(--warn); }

@@ -1,6 +1,7 @@
 import { state, save } from '../store.js';
-import { EXERCISES, PATTERN_LABELS, sessionMinutes, itemSummary } from '../data.js';
+import { EXERCISES, PATTERN_LABELS, sessionMinutes } from '../data.js';
 import { openTimer } from '../timer.js';
+import { renderSession, swapItem } from './plan.js';
 import { exInfo, exName, wUnit, dUnit, lastPerformance, sortedWorkouts, setsSummary } from '../workouts.js';
 import { esc, uid, todayStr, num, fmtDate, fmtSecs, weekStart, fmtDuration } from '../util.js';
 import { render as rerender, openModal, closeModal, toast, startRest, go } from '../app.js';
@@ -82,15 +83,26 @@ function renderIdle() {
   if (p?.sessions.length) {
     const i = (state.planCursor || 0) % p.sessions.length;
     const s = p.sessions[i];
+    const others = p.sessions.map((s2, j) => [s2, j]).filter(([, j]) => j !== i);
     next = `
+      ${p.style !== 'crossfit' ? '<p class="warn small card">Your plan uses the old format. Tap <b>Edit plan</b> below and then “Rebuild my plan” to get CrossFit-style workouts.</p>' : ''}
       <section class="card hero">
-        <div class="eyebrow">Up next in your plan</div>
+        <div class="row-between"><div class="eyebrow">Up next${s.day ? ` · ${esc(s.day)}` : ''}</div><span class="pill">~${sessionMinutes(s)} min</span></div>
         <h2>${esc(s.name)}</h2>
-        <p class="muted">${esc(s.day ? s.day + ' · ' : '')}about ${sessionMinutes(s)} min</p>
-        <ul class="plain">${s.items.map((it) => { const [a, b] = itemSummary(it, exName); return `<li><span>${esc(a)}</span> <span class="muted nowrap">${esc(b)}</span></li>`; }).join('')}</ul>
-        <button class="btn primary block" data-action="start-plan" data-i="${i}">Start ${esc(s.name)}</button>
+        ${renderSession(s, i)}
+        <button class="btn primary block" data-action="start-plan" data-i="${i}">Start workout</button>
       </section>
-      ${p.sessions.length > 1 ? `<section class="card"><h3>Other plan workouts</h3><div class="chip-row">${p.sessions.map((s2, j) => j === i ? '' : `<button class="chip" data-action="start-plan" data-i="${j}">${esc(s2.name)}</button>`).join('')}</div></section>` : ''}`;
+      ${others.length ? `
+      <section class="card">
+        <h3>Rest of this week</h3>
+        ${others.map(([s2, j]) => `
+          <details class="session">
+            <summary><div><div class="eyebrow">${esc(s2.day || '')}</div><strong>${esc(s2.name)}</strong></div><span class="muted small nowrap">~${sessionMinutes(s2)} min ▾</span></summary>
+            ${renderSession(s2, j)}
+            <button class="btn block" data-action="start-plan" data-i="${j}">Start this workout instead</button>
+          </details>`).join('')}
+      </section>` : ''}
+      <p class="muted small center">Tap ⟳ to swap a lift or get a new metcon.</p>`;
   } else {
     next = `
       <section class="card hero">
@@ -101,8 +113,9 @@ function renderIdle() {
   }
   return `
     ${next}
-    <section class="card">
-      <button class="btn block" data-action="start-empty">Start an empty workout</button>
+    <section class="card two-btns">
+      ${p ? '<a class="btn" href="#/plan">⚙︎ Edit plan</a>' : ''}
+      <button class="btn" data-action="start-empty">Empty workout</button>
     </section>
     <section class="card">
       <div class="row-between"><h3>This week</h3><span class="pill">${thisWeek} workout${thisWeek === 1 ? '' : 's'}</span></div>
@@ -353,6 +366,7 @@ function clean(o) {
 export const actions = {
   'start-plan': (el) => startPlanSession(Number(el.dataset.i)),
   'start-empty': () => startWorkout({ name: 'Workout' }),
+  swap: swapItem,
   'add-exercise': openPicker,
   'remove-ex': (el) => {
     const ex = state.active.exercises[el.dataset.i];

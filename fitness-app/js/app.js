@@ -7,7 +7,7 @@ import * as settings from './views/settings.js';
 import { fmtSecs } from './util.js';
 
 const VIEWS = { train, plan, history, progress, alcohol, settings };
-const TITLES = { train: 'Train', plan: 'Plan', history: 'History', progress: 'Progress', alcohol: 'Alcohol', settings: 'Settings' };
+const TITLES = { train: 'Train', plan: 'Edit plan', history: 'History', progress: 'Progress', alcohol: 'Alcohol', settings: 'Settings' };
 
 const $view = document.getElementById('view');
 const $title = document.getElementById('title');
@@ -33,7 +33,8 @@ export function render({ keepScroll = true } = {}) {
   current = view;
   $title.textContent = TITLES[route];
   $view.innerHTML = view.render();
-  document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.route === route));
+  const tab = route === 'plan' ? 'train' : route; // plan setup lives under Train
+  document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.route === tab));
   view.mount?.();
   window.scrollTo(0, changed || !keepScroll ? 0 : scroll);
 }
