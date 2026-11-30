@@ -39,7 +39,7 @@ function workoutCard(w) {
         <div class="muted small right">${fmtDuration(w.durationMin)}<br>${w.exercises.length} exercise${w.exercises.length === 1 ? '' : 's'}</div>
       </summary>
       <ul class="plain detail">
-        ${w.exercises.map((e) => `<li><strong>${esc(e.name)}</strong><div class="muted small">${esc(setsSummary(e))}</div></li>`).join('')}
+        ${w.exercises.map((e) => `<li><strong>${esc(e.name)}</strong><div class="${e.kind === 'metcon' ? 'score' : 'muted'} small">${e.kind === 'metcon' ? 'Score: ' : ''}${esc(setsSummary(e))}</div>${e.lines ? `<div class="muted small">${e.lines.slice(1).map(esc).join(' · ')}</div>` : ''}</li>`).join('')}
       </ul>
       ${vol ? `<p class="muted small">Total volume: ${Math.round(vol).toLocaleString()} ${wUnit()}</p>` : ''}
       ${w.notes ? `<p class="note small">${esc(w.notes)}</p>` : ''}

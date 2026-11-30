@@ -4,8 +4,10 @@ A private, offline-capable web app you install on your phone's home screen. Ther
 
 ## Features
 
-- **Train**: log workouts with weight × reps, timed holds (seconds) or cardio (minutes + distance). Each set is pre-filled from your last session. Tap ✓ to accept a set, and a rest timer starts automatically.
-- **Plan**: builds a weekly plan from your goal (strength, muscle, fat loss, endurance, general), days per week, minutes per session, experience and equipment. Tap ⟳ to swap any exercise for an alternative that fits your equipment.
+- **Train**: log workouts (each plan workout shows its warm-up, lift and metcon in order) with weight × reps, timed holds (seconds) or cardio (minutes + distance). Each set is pre-filled from your last session. Tap ✓ to accept a set, and a rest timer starts automatically.
+- **Plan**: builds a weekly CrossFit-style plan from your goal, days per week, time per session (30–90 min), experience and equipment. Every session is **warm-up → strength or Olympic lift → a 15–25 minute metcon** (AMRAP, EMOM or For Time), plus accessory work and a cool-down when you have extra time. The main lift rotates through squat, clean, press, deadlift, snatch and pull. Tap ⟳ to swap the lift or get a new metcon.
+- **Workout timer**: AMRAP countdown, EMOM minute rounds (shows which station you're on) and For Time count-up with a cap. It has a 10-second get-ready countdown and beeps, and it keeps your screen awake. "Finished — log my time" records your score automatically.
+- **Metcon scores**: log rounds + reps (AMRAP), time (For Time) or rounds completed (EMOM). Use **Repeat** in History to retest a metcon and chart your improvement on the Progress tab.
 - **History**: a calendar heat map of the days you trained, a 6-month overview, a weekly streak, and every workout with Repeat / Edit / Delete.
 - **Progress**: per-exercise charts (estimated 1-rep max, heaviest set, volume, reps, hold time, distance, duration, pace), personal records, and workouts per week.
 - **Alcohol**: a heat-map calendar (green = alcohol-free, yellow → red = more drinks), days since your last drink, your longest alcohol-free run, and **money saved** compared with your previous average spending.

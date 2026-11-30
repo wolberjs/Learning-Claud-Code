@@ -1,5 +1,6 @@
 import { state, save } from '../store.js';
-import { EXERCISES, PATTERN_LABELS, estimateMinutes } from '../data.js';
+import { EXERCISES, PATTERN_LABELS, sessionMinutes, itemSummary } from '../data.js';
+import { openTimer } from '../timer.js';
 import { exInfo, exName, wUnit, dUnit, lastPerformance, sortedWorkouts, setsSummary } from '../workouts.js';
 import { esc, uid, todayStr, num, fmtDate, fmtSecs, weekStart, fmtDuration } from '../util.js';
 import { render as rerender, openModal, closeModal, toast, startRest, go } from '../app.js';
@@ -9,12 +10,13 @@ const lastCache = new Map(); // exercise uid -> last logged performance
 
 // ---------- Starting workouts (also used by History "Repeat" / "Edit") ----------
 
-function newSet() { return { weight: null, reps: null, secs: null, min: null, dist: null, done: false }; }
+const FIELDS = ['weight', 'reps', 'secs', 'min', 'dist', 'rounds'];
+function newSet() { return { weight: null, reps: null, secs: null, min: null, dist: null, rounds: null, done: false }; }
 
 function activeExercise(exerciseId, target) {
   const info = exInfo(exerciseId);
   const kind = info?.kind || 'strength';
-  const count = target?.sets || (kind === 'cardio' ? 1 : 3);
+  const count = target?.emom ? 3 : target?.sets || (kind === 'cardio' ? 1 : 3);
   return { uid: uid(), exerciseId, name: info?.name || 'Exercise', kind, target: target || null, sets: Array.from({ length: count }, newSet) };
 }
 
@@ -22,11 +24,28 @@ export function startWorkout({ name = 'Workout', date = todayStr(), planSession 
   if (state.active && !confirm('You have a workout in progress. Replace it?')) return false;
   state.active = {
     id: uid(), name, date, startedAt: Date.now(), planSession, editingId: null,
-    exercises: items.map((it) => activeExercise(it.exerciseId, it.kind === 'cardio' ? { sets: 1, minutes: it.minutes } : { sets: it.sets, reps: it.reps, rest: it.rest })),
+    exercises: items.map(fromItem),
   };
   save();
   go('train');
   return true;
+}
+
+// Turn a plan item (or a saved exercise, for Repeat) into an exercise in the active workout.
+const META = ['format', 'minutes', 'lines', 'stations', 'repsPerRound'];
+function fromItem(it) {
+  if (it.kind === 'warmup' || it.kind === 'note') {
+    return { uid: uid(), kind: it.kind, name: it.title, lines: it.lines, minutes: it.minutes, done: false, sets: [] };
+  }
+  if (it.kind === 'metcon') {
+    const ex = { uid: uid(), exerciseId: it.exerciseId, name: it.name, kind: 'metcon', target: null, sets: [newSet()] };
+    for (const k of META) if (it[k] != null) ex[k] = it[k];
+    return ex;
+  }
+  const target = it.kind === 'cardio'
+    ? { sets: 1, minutes: it.minutes }
+    : { sets: it.sets, reps: it.reps, rest: it.rest, scheme: it.scheme, note: it.note, emom: it.emom };
+  return activeExercise(it.exerciseId, target);
 }
 
 export function startPlanSession(i) {
@@ -35,7 +54,7 @@ export function startPlanSession(i) {
 }
 
 export function repeatWorkout(w) {
-  startWorkout({ name: w.name, items: w.exercises.map((e) => ({ exerciseId: e.exerciseId, kind: e.kind, sets: e.sets.length, minutes: e.sets[0]?.min })) });
+  startWorkout({ name: w.name, items: w.exercises.map((e) => (e.kind === 'metcon' ? e : { exerciseId: e.exerciseId, kind: e.kind, sets: e.sets.length, minutes: e.sets[0]?.min })) });
 }
 
 export function editWorkout(w) {
@@ -43,7 +62,7 @@ export function editWorkout(w) {
   state.active = {
     id: uid(), name: w.name, date: w.date, startedAt: w.startedAt || Date.now(), planSession: w.planSession ?? null,
     editingId: w.id, durationMin: w.durationMin, notes: w.notes || '',
-    exercises: w.exercises.map((e) => ({ uid: uid(), exerciseId: e.exerciseId, name: e.name, kind: e.kind, target: null, sets: e.sets.map((s) => ({ ...newSet(), ...s, done: true })) })),
+    exercises: w.exercises.map((e) => ({ ...e, uid: uid(), target: null, sets: e.sets.map((s) => ({ ...newSet(), ...s, done: true })) })),
   };
   save();
   go('train');
@@ -67,8 +86,8 @@ function renderIdle() {
       <section class="card hero">
         <div class="eyebrow">Up next in your plan</div>
         <h2>${esc(s.name)}</h2>
-        <p class="muted">${s.items.length} exercises · about ${Math.round(s.items.reduce((a, it) => a + estimateMinutes(it), 0) + 5)} min</p>
-        <ul class="plain">${s.items.map((it) => `<li>${esc(exName(it.exerciseId))} <span class="muted">${it.kind === 'cardio' ? `${it.minutes} min` : `${it.sets} × ${esc(it.reps)}`}</span></li>`).join('')}</ul>
+        <p class="muted">${esc(s.day ? s.day + ' · ' : '')}about ${sessionMinutes(s)} min</p>
+        <ul class="plain">${s.items.map((it) => { const [a, b] = itemSummary(it, exName); return `<li><span>${esc(a)}</span> <span class="muted nowrap">${esc(b)}</span></li>`; }).join('')}</ul>
         <button class="btn primary block" data-action="start-plan" data-i="${i}">Start ${esc(s.name)}</button>
       </section>
       ${p.sessions.length > 1 ? `<section class="card"><h3>Other plan workouts</h3><div class="chip-row">${p.sessions.map((s2, j) => j === i ? '' : `<button class="chip" data-action="start-plan" data-i="${j}">${esc(s2.name)}</button>`).join('')}</div></section>` : ''}`;
@@ -108,6 +127,11 @@ function placeholder(ex, j) {
 }
 
 function fieldsFor(ex) {
+  if (ex.kind === 'metcon') {
+    if (ex.format === 'AMRAP') return [['rounds', 'Rounds'], ['reps', '+ Reps']];
+    if (ex.format === 'For Time') return [['min', 'Min'], ['secs', 'Sec']];
+    return [['rounds', 'Rounds done']];
+  }
   const info = exInfo(ex.exerciseId);
   if (ex.kind === 'cardio') return [['min', 'Min'], ['dist', dUnit()]];
   if (ex.kind === 'timed') return info?.loaded ? [['weight', wUnit()], ['secs', 'Secs']] : [['secs', 'Secs']];
@@ -133,13 +157,46 @@ function renderActive() {
     </div>`;
 }
 
+function renderBlock(ex, i) {
+  return `
+    <section class="card block-card ${ex.done ? 'done' : ''}">
+      <div class="row-between">
+        <div><div class="eyebrow">${esc(ex.name)} · ${ex.minutes} min</div></div>
+        <button class="check small-check" data-action="toggle-block" data-i="${i}" aria-label="Mark ${esc(ex.name)} done">✓</button>
+      </div>
+      <ul class="wod">${ex.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
+    </section>`;
+}
+
+function renderMetcon(ex, i) {
+  const last = lastPerformance(ex.exerciseId, state.active.editingId);
+  const fields = fieldsFor(ex);
+  const s = ex.sets[0];
+  return `
+    <section class="card ex-card metcon-card">
+      <div class="row-between"><div><div class="eyebrow">Metcon · ${ex.minutes} min</div><h3>${esc(ex.format === 'For Time' ? ex.name.split(':')[0] : ex.format + ' ' + ex.minutes)}</h3></div><button class="icon-btn" data-action="remove-ex" data-i="${i}" aria-label="Remove metcon">✕</button></div>
+      <ul class="wod">${(ex.lines || []).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
+      <button class="btn primary block" data-action="timer" data-i="${i}">▶ Start ${esc(ex.format)} timer</button>
+      ${last ? `<div class="last small">Last time (${esc(fmtDate(last.date))}): ${esc(setsSummary({ ...ex, sets: last.sets }))}</div>` : ''}
+      <div class="field-label" style="margin-top:12px">Your score</div>
+      <div class="set-row head" style="--cols:${fields.length}"><span></span>${fields.map(([, l]) => `<span>${esc(l)}</span>`).join('')}<span></span></div>
+      <div class="set-row ${s.done ? 'done' : ''}" style="--cols:${fields.length}">
+        <span class="set-n">🏁</span>
+        ${fields.map(([f]) => `<input type="number" inputmode="numeric" step="any" min="0" data-input="set" data-i="${i}" data-j="0" data-f="${f}" value="${s[f] ?? ''}" aria-label="${f}">`).join('')}
+        <button class="check" data-action="toggle-set" data-i="${i}" data-j="0" aria-label="Mark score done">✓</button>
+      </div>
+    </section>`;
+}
+
 function renderExercise(ex, i) {
+  if (ex.kind === 'warmup' || ex.kind === 'note') return renderBlock(ex, i);
+  if (ex.kind === 'metcon') return renderMetcon(ex, i);
   const a = state.active;
   const last = lastPerformance(ex.exerciseId, a.editingId);
   lastCache.set(ex.uid, last);
   const fields = fieldsFor(ex);
   const t = ex.target;
-  const targetText = t ? (ex.kind === 'cardio' ? `Target: ${t.minutes} min` : `Target: ${t.sets} × ${esc(t.reps)}${t.rest ? ` · rest ${t.rest}s` : ''}`) : '';
+  const targetText = t ? (ex.kind === 'cardio' ? `Target: ${t.minutes} min` : t.scheme ? esc(t.scheme) : `Target: ${t.sets} × ${esc(t.reps)}${t.rest ? ` · rest ${t.rest}s` : ''}`) : '';
   const lastText = last ? `Last (${esc(fmtDate(last.date))}): ${esc(setsSummary({ kind: ex.kind, sets: last.sets }))}` : '';
   const rows = ex.sets.map((s, j) => {
     const ph = placeholder(ex, j);
@@ -152,7 +209,10 @@ function renderExercise(ex, i) {
   return `
     <section class="card ex-card">
       <div class="row-between"><h3>${esc(ex.name)}</h3><button class="icon-btn" data-action="remove-ex" data-i="${i}" aria-label="Remove exercise">✕</button></div>
-      ${targetText ? `<div class="muted small">${targetText}</div>` : ''}
+      ${targetText ? `<div class="target small">${targetText}</div>` : ''}
+      ${t?.note ? `<div class="muted small">${esc(t.note)}</div>` : ''}
+      ${t?.emom ? `<button class="btn small" data-action="timer" data-i="${i}" style="margin-top:8px">▶ EMOM ${t.emom} timer</button>` : ''}
+      ${t?.emom ? '<div class="muted small">Log your heaviest working sets below.</div>' : ''}
       ${lastText ? `<div class="last small">${lastText}</div>` : ''}
       <div class="set-row head" style="--cols:${fields.length}"><span>Set</span>${fields.map(([, l]) => `<span>${esc(l)}</span>`).join('')}<span></span></div>
       ${rows}
@@ -252,12 +312,16 @@ function openFinish() {
 
 function saveWorkout() {
   const a = state.active;
-  const exercises = a.exercises.map((ex) => ({
-    exerciseId: ex.exerciseId, name: ex.name, kind: ex.kind,
-    sets: ex.sets
-      .filter((s) => s.done || ['weight', 'reps', 'secs', 'min', 'dist'].some((f) => s[f] != null))
-      .map(({ weight, reps, secs, min, dist }) => clean({ weight, reps, secs, min, dist })),
-  })).filter((ex) => ex.sets.length);
+  const exercises = a.exercises.filter((ex) => ex.exerciseId).map((ex) => {
+    const out = {
+      exerciseId: ex.exerciseId, name: ex.name, kind: ex.kind,
+      sets: ex.sets
+        .filter((s) => s.done || FIELDS.some((f) => s[f] != null))
+        .map((s) => clean(Object.fromEntries(FIELDS.map((f) => [f, s[f]])))),
+    };
+    if (ex.kind === 'metcon') for (const k of META) if (ex[k] != null) out[k] = ex[k];
+    return out;
+  }).filter((ex) => ex.sets.length);
   if (!exercises.length) {
     toast('Log at least one set before saving');
     return;
@@ -311,13 +375,36 @@ export const actions = {
     const s = ex.sets[j];
     if (!s.done) {
       const ph = placeholder(ex, j);
-      for (const [f] of fieldsFor(ex)) if (s[f] == null && ph[f] != null) s[f] = ph[f];
+      if (ex.kind !== 'metcon') for (const [f] of fieldsFor(ex)) if (s[f] == null && ph[f] != null) s[f] = ph[f];
       s.done = true;
-      if (ex.kind !== 'cardio' && j < ex.sets.length - 1) startRest(ex.target?.rest || 90);
+      if (!['cardio', 'metcon'].includes(ex.kind) && !ex.target?.emom && j < ex.sets.length - 1) startRest(ex.target?.rest ?? 90);
     } else {
       s.done = false;
     }
     save(); rerender();
+  },
+  'toggle-block': (el) => {
+    const ex = state.active.exercises[el.dataset.i];
+    ex.done = !ex.done;
+    save(); rerender();
+  },
+  timer: (el) => {
+    const i = Number(el.dataset.i);
+    const ex = state.active.exercises[i];
+    if (ex.kind === 'metcon') {
+      openTimer({
+        format: ex.format, minutes: ex.minutes, title: ex.format === 'For Time' ? ex.name.split(':')[0] : `${ex.format} ${ex.minutes}`,
+        lines: ex.format === 'EMOM' ? [] : ex.lines, stations: ex.stations,
+        onFinish: (secs) => {
+          const s = state.active?.exercises[i]?.sets[0];
+          if (!s) return;
+          s.min = Math.floor(secs / 60); s.secs = secs % 60; s.done = true;
+          save(); rerender();
+        },
+      });
+    } else if (ex.target?.emom) {
+      openTimer({ format: 'EMOM', minutes: ex.target.emom, title: `${ex.name} EMOM`, stations: [`${ex.target.reps} reps`] });
+    }
   },
   finish: openFinish,
   discard: () => {

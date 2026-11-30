@@ -6,6 +6,8 @@ export const EQUIPMENT = [
   { id: 'barbell', label: 'Barbell + plates' },
   { id: 'rack', label: 'Squat rack' },
   { id: 'bench', label: 'Bench' },
+  { id: 'box', label: 'Plyo / step-up box' },
+  { id: 'medball', label: 'Medicine ball (wall ball)' },
   { id: 'kettlebell', label: 'Kettlebell' },
   { id: 'bands', label: 'Resistance bands' },
   { id: 'pullup', label: 'Pull-up bar' },
@@ -38,7 +40,9 @@ export const PATTERN_LABELS = {
   biceps: 'Biceps',
   triceps: 'Triceps',
   core: 'Core',
+  olympic: 'Olympic lifts & power',
   cardio: 'Cardio',
+  metcon: 'Metcon',
   other: 'Custom',
 };
 
@@ -52,12 +56,16 @@ export const EXERCISES = [
   X('back-squat', 'Barbell Back Squat', 'squat', [['barbell', 'rack']]),
   X('front-squat', 'Front Squat', 'squat', [['barbell', 'rack']]),
   X('leg-press', 'Leg Press', 'squat', [['machines']]),
+  X('db-front-squat', 'Dumbbell Front Squat', 'squat', [['dumbbells']]),
   X('goblet-squat', 'Goblet Squat', 'squat', [['dumbbells'], ['kettlebell']]),
+  X('box-pistol', 'Box Pistol Squat', 'squat', [['box']], { bw: true }),
   X('band-squat', 'Banded Squat', 'squat', [['bands']]),
   X('bw-squat', 'Bodyweight Squat', 'squat', [[]], { bw: true }),
   // Hinge
   X('deadlift', 'Deadlift', 'hinge', [['barbell']]),
   X('rdl', 'Romanian Deadlift', 'hinge', [['barbell']]),
+  X('db-deadlift', 'Dumbbell Deadlift', 'hinge', [['dumbbells']]),
+  X('kb-deadlift', 'Kettlebell Deadlift', 'hinge', [['kettlebell']]),
   X('db-rdl', 'Dumbbell Romanian Deadlift', 'hinge', [['dumbbells']]),
   X('kb-swing', 'Kettlebell Swing', 'hinge', [['kettlebell']]),
   X('hip-thrust', 'Barbell Hip Thrust', 'hinge', [['barbell', 'bench']]),
@@ -68,7 +76,7 @@ export const EXERCISES = [
   // Single leg
   X('bss', 'Bulgarian Split Squat', 'lunge', [['bench']], { bw: true }),
   X('db-lunge', 'Dumbbell Walking Lunge', 'lunge', [['dumbbells']]),
-  X('step-up', 'Step-Up', 'lunge', [['bench']], { bw: true }),
+  X('step-up', 'Step-Up', 'lunge', [['bench'], ['box']], { bw: true }),
   X('rev-lunge', 'Reverse Lunge', 'lunge', [[]], { bw: true }),
   // Horizontal push
   X('bench-press', 'Barbell Bench Press', 'hpush', [['barbell', 'bench']]),
@@ -80,7 +88,10 @@ export const EXERCISES = [
   X('band-press', 'Banded Chest Press', 'hpush', [['bands']]),
   X('push-up', 'Push-Up', 'hpush', [[]], { bw: true }),
   // Vertical push
-  X('ohp', 'Overhead Press', 'vpush', [['barbell']]),
+  X('ohp', 'Strict Press', 'vpush', [['barbell']]),
+  X('push-press', 'Push Press', 'vpush', [['barbell']]),
+  X('db-push-press', 'Dumbbell Push Press', 'vpush', [['dumbbells']]),
+  X('box-pike-pu', 'Box Pike Push-Up', 'vpush', [['box']], { bw: true }),
   X('db-ohp', 'Dumbbell Shoulder Press', 'vpush', [['dumbbells']]),
   X('kb-press', 'Kettlebell Press', 'vpush', [['kettlebell']]),
   X('machine-shoulder', 'Machine Shoulder Press', 'vpush', [['machines']]),
@@ -132,6 +143,18 @@ export const EXERCISES = [
   X('cable-crunch', 'Cable Crunch', 'core', [['cable']]),
   X('hollow', 'Hollow Hold', 'core', [[]], { kind: 'timed' }),
   X('russian-twist', 'Russian Twist', 'core', [[]], { bw: true }),
+  // Olympic lifts & power
+  X('power-clean', 'Power Clean', 'olympic', [['barbell']]),
+  X('hang-power-clean', 'Hang Power Clean', 'olympic', [['barbell']]),
+  X('clean-jerk', 'Clean & Jerk', 'olympic', [['barbell']]),
+  X('power-snatch', 'Power Snatch', 'olympic', [['barbell']]),
+  X('hang-power-snatch', 'Hang Power Snatch', 'olympic', [['barbell']]),
+  X('db-hang-clean', 'Dumbbell Hang Power Clean', 'olympic', [['dumbbells']]),
+  X('db-snatch', 'Dumbbell Snatch', 'olympic', [['dumbbells']]),
+  X('kb-clean', 'Kettlebell Clean', 'olympic', [['kettlebell']]),
+  X('kb-snatch', 'Kettlebell Snatch', 'olympic', [['kettlebell']]),
+  X('box-jump', 'Box Jump (max effort)', 'olympic', [['box']], { bw: true }),
+  X('broad-jump', 'Broad Jump', 'olympic', [[]], { bw: true }),
   // Cardio
   X('run', 'Run', 'cardio', [[]], { kind: 'cardio' }),
   X('treadmill', 'Treadmill', 'cardio', [['treadmill']], { kind: 'cardio' }),
@@ -160,54 +183,232 @@ export function alternativesFor(pattern, equipment, kind) {
 }
 const kindGroup = (k) => (k === 'cardio' ? 'cardio' : 'lift');
 
-// ---------- Plan generator ----------
 
-const COMPOUND = new Set(['squat', 'hinge', 'lunge', 'hpush', 'vpush', 'hpull', 'vpull']);
+// ---------- CrossFit-style plan generator ----------
+// Every session: warm-up -> strength or Olympic lift -> 15-25 min metcon (AMRAP / EMOM / For Time)
+// -> optional accessory/core work and cool-down when there is extra time.
 
-const SCHEMES = {
-  strength: { compound: { sets: 5, reps: '3-5', rest: 180 }, accessory: { sets: 3, reps: '8-10', rest: 90 }, timed: { sets: 3, reps: '30-45s', rest: 60 }, cardioShare: 0 },
-  muscle: { compound: { sets: 4, reps: '6-10', rest: 120 }, accessory: { sets: 3, reps: '10-15', rest: 60 }, timed: { sets: 3, reps: '30-45s', rest: 45 }, cardioShare: 0 },
-  fatloss: { compound: { sets: 3, reps: '10-12', rest: 60 }, accessory: { sets: 3, reps: '12-15', rest: 45 }, timed: { sets: 3, reps: '30-45s', rest: 30 }, cardioShare: 0.25, cardioMin: 10 },
-  endurance: { compound: { sets: 3, reps: '15-20', rest: 45 }, accessory: { sets: 2, reps: '15-20', rest: 30 }, timed: { sets: 3, reps: '45-60s', rest: 30 }, cardioShare: 0.4, cardioMin: 15 },
-  general: { compound: { sets: 3, reps: '8-12', rest: 90 }, accessory: { sets: 3, reps: '10-15', rest: 60 }, timed: { sets: 3, reps: '30-45s', rest: 45 }, cardioShare: 0.15, cardioMin: 10 },
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+// Main lift for each day. 'oly' lifts are programmed as an EMOM, 'heavy' lifts as sets x reps.
+export const FOCUS = {
+  squat: { label: 'Squat', type: 'heavy', options: ['back-squat', 'front-squat', 'db-front-squat', 'goblet-squat', 'leg-press', 'box-pistol', 'bw-squat'] },
+  clean: { label: 'Olympic: clean', type: 'oly', options: ['power-clean', 'hang-power-clean', 'clean-jerk', 'db-hang-clean', 'kb-clean', 'box-jump', 'broad-jump'] },
+  press: { label: 'Press', type: 'heavy', options: ['ohp', 'push-press', 'bench-press', 'db-ohp', 'db-push-press', 'kb-press', 'box-pike-pu', 'pike-pu', 'push-up'] },
+  hinge: { label: 'Deadlift', type: 'heavy', options: ['deadlift', 'rdl', 'db-deadlift', 'kb-deadlift', 'db-rdl', 'sl-rdl'] },
+  snatch: { label: 'Olympic: snatch', type: 'oly', options: ['power-snatch', 'hang-power-snatch', 'db-snatch', 'kb-snatch', 'box-jump', 'broad-jump'] },
+  pull: { label: 'Pull', type: 'heavy', options: ['pull-up', 'chin-up', 'bb-row', 'db-row', 'inv-row', 'band-row', 'ytw'] },
 };
+const FOCUS_ORDER = ['squat', 'clean', 'press', 'hinge', 'snatch', 'pull'];
 
-const NOTES = {
-  strength: 'Rest fully between heavy sets. When you complete every set at the top of the rep range, add 5 lb (2.5 kg) to upper-body lifts or 10 lb (5 kg) to lower-body lifts next time.',
-  muscle: 'Take sets close to failure (1–2 reps left in the tank). When you hit the top of the rep range on all sets, increase the weight slightly.',
-  fatloss: 'Keep rest short and the pace brisk. Pair training with a modest calorie deficit and daily walking for best results.',
-  endurance: 'Keep cardio mostly at a conversational pace, and add 5–10% more time or distance each week.',
-  general: 'Aim for steady progress: add a rep or a little weight each week, and keep 1–2 reps in reserve.',
-};
+export function liftAlternatives(focus, equipment) {
+  const have = new Set(equipment);
+  return (FOCUS[focus]?.options || []).map((id) => BY_ID[id]).filter((e) => e && isAvailable(e, have));
+}
 
-const T = (name, slots) => ({ name, slots });
-const FA = ['squat', 'hpush', 'hpull', 'hinge', 'vpush', 'vpull', 'lunge', 'core', 'delts', 'biceps', 'triceps', 'calves'];
-const FB = ['hinge', 'vpush', 'vpull', 'lunge', 'hpush', 'hpull', 'squat', 'core', 'triceps', 'biceps', 'delts', 'calves'];
-const FC = ['lunge', 'hpush', 'vpull', 'hinge', 'vpush', 'hpull', 'squat', 'core', 'delts', 'biceps', 'triceps'];
-const UA = ['hpush', 'hpull', 'vpush', 'vpull', 'delts', 'biceps', 'triceps', 'core'];
-const UB = ['vpush', 'vpull', 'hpush', 'hpull', 'triceps', 'biceps', 'delts', 'core'];
-const LA = ['squat', 'hinge', 'lunge', 'calves', 'core', 'hinge'];
-const LB = ['hinge', 'squat', 'lunge', 'core', 'calves', 'squat'];
-const PUSH = ['hpush', 'vpush', 'hpush', 'delts', 'triceps', 'triceps', 'core'];
-const PULL = ['vpull', 'hpull', 'vpull', 'delts', 'biceps', 'hpull', 'core'];
-const LEGS = ['squat', 'hinge', 'lunge', 'calves', 'core', 'hinge'];
-const CARDIO = { name: 'Cardio', cardio: true, slots: ['core'] };
+// Metcon movements. reps = standard reps in a round, secs = rough seconds per rep (for timing),
+// type: mono (cardio), gym (bodyweight), wl (loaded). load = [men, women] in lb.
+const MV = (id, name, equip, reps, secs, type, extra = {}) => ({ id, name, equip, reps, secs, type, ...extra });
+const MOVES = [
+  MV('run', 'Run', [[]], 200, 0.3, 'mono', { unit: 'm', short: 'Run' }),
+  MV('treadmill-run', 'Treadmill Run', [['treadmill']], 200, 0.3, 'mono', { unit: 'm', short: 'Run' }),
+  MV('row', 'Row', [['rower']], 12, 4.5, 'mono', { unit: 'cal', fem: 10 }),
+  MV('bike', 'Bike', [['bike']], 12, 4, 'mono', { unit: 'cal', fem: 9 }),
+  MV('du', 'Double-Unders', [['jumprope']], 30, 1, 'mono', { note: 'or 2× singles' }),
+  MV('box-jump', 'Box Jumps', [['box']], 10, 3, 'gym', { box: true, family: 'jump' }),
+  MV('box-step', 'Alternating Box Step-Ups', [['box']], 16, 2.5, 'gym', { box: true, family: 'step', short: 'Step-Ups' }),
+  MV('bbjo', 'Burpee Box Jump-Overs', [['box']], 8, 6, 'gym', { box: true, family: 'burpee', short: 'BBJOs' }),
+  MV('db-box-step', 'DB Box Step-Overs', [['box', 'dumbbells']], 10, 4, 'wl', { box: true, family: 'step', load: [35, 25], perHand: true, short: 'DB Step-Overs' }),
+  MV('burpee', 'Burpees', [[]], 10, 4, 'gym', { family: 'burpee' }),
+  MV('air-squat', 'Air Squats', [[]], 20, 1.8, 'gym', { family: 'squat' }),
+  MV('push-up', 'Push-Ups', [[]], 12, 2.2, 'gym'),
+  MV('sit-up', 'Sit-Ups', [[]], 15, 2, 'gym'),
+  MV('lunge', 'Walking Lunge Steps', [[]], 20, 2, 'gym', { family: 'step', short: 'Lunges' }),
+  MV('jj', 'Jumping Jacks', [[]], 40, 0.8, 'mono', { filler: true }),
+  MV('pull-up', 'Pull-Ups', [['pullup']], 8, 2.5, 'gym'),
+  MV('t2b', 'Toes-to-Bar', [['pullup']], 10, 2.5, 'gym'),
+  MV('kb-swing', 'Kettlebell Swings', [['kettlebell']], 15, 1.8, 'wl', { load: [53, 35], kb: true, short: 'KB Swings' }),
+  MV('kb-goblet', 'KB Goblet Squats', [['kettlebell']], 12, 2.5, 'wl', { load: [53, 35], kb: true, family: 'squat', short: 'Goblet Squats' }),
+  MV('db-snatch', 'Alternating DB Snatches', [['dumbbells']], 12, 2.5, 'wl', { load: [50, 35], short: 'DB Snatches' }),
+  MV('db-thruster', 'DB Thrusters', [['dumbbells']], 10, 3, 'wl', { load: [35, 25], perHand: true }),
+  MV('devil-press', 'Devil Press', [['dumbbells']], 6, 6, 'wl', { load: [35, 25], perHand: true }),
+  MV('db-hpc', 'DB Hang Power Cleans', [['dumbbells']], 12, 2.5, 'wl', { load: [35, 25], perHand: true, short: 'DB Cleans' }),
+  MV('thruster', 'Thrusters', [['barbell']], 10, 3, 'wl', { load: [95, 65] }),
+  MV('power-clean', 'Power Cleans', [['barbell']], 6, 4, 'wl', { load: [135, 95] }),
+  MV('deadlift', 'Deadlifts', [['barbell']], 10, 2.5, 'wl', { load: [155, 105] }),
+  MV('push-press', 'Push Press', [['barbell']], 10, 2.5, 'wl', { load: [95, 65] }),
+  MV('hps', 'Hang Power Snatches', [['barbell']], 8, 3.5, 'wl', { load: [75, 55], short: 'Hang Snatches' }),
+  MV('wall-ball', 'Wall Balls', [['medball']], 15, 2.5, 'wl', { load: [20, 14], ball: true }),
+  MV('mb-slam', 'Med Ball Slams', [['medball']], 12, 2, 'wl', { load: [20, 14], ball: true, short: 'Ball Slams' }),
+];
 
-function splitFor(goal, days) {
-  if (goal === 'endurance') {
-    const seq = [T('Full Body A', FA), CARDIO, T('Full Body B', FB), { ...CARDIO, name: 'Cardio B' }, T('Full Body C', FC), { ...CARDIO, name: 'Cardio C' }];
-    if (days === 1) return [T('Full Body', FA)];
-    if (days === 2) return [T('Full Body A', FA), T('Full Body B', FB)];
-    return seq.slice(0, days);
+function loadText(mv, units) {
+  const parts = [];
+  if (mv.load) {
+    let [m, f] = mv.load;
+    let u = 'lb';
+    if (units === 'kg') {
+      u = 'kg';
+      if (mv.kb) [m, f] = [24, 16];
+      else if (mv.ball) [m, f] = [9, 6];
+      else [m, f] = [m, f].map((x) => Math.round((x * 0.4536) / 2.5) * 2.5);
+    }
+    parts.push(`${mv.perHand ? '2×' : ''}${m}/${f} ${u}`);
   }
-  switch (days) {
-    case 1: return [T('Full Body', FA)];
-    case 2: return [T('Full Body A', FA), T('Full Body B', FB)];
-    case 3: return [T('Full Body A', FA), T('Full Body B', FB), T('Full Body C', FC)];
-    case 4: return [T('Upper A', UA), T('Lower A', LA), T('Upper B', UB), T('Lower B', LB)];
-    case 5: return [T('Upper', UA), T('Lower', LA), T('Push', PUSH), T('Pull', PULL), T('Legs', LEGS)];
-    default: return [T('Push A', PUSH), T('Pull A', PULL), T('Legs A', LEGS), T('Push B', PUSH), T('Pull B', PULL), T('Legs B', LEGS)];
+  if (mv.box) parts.push(units === 'kg' ? '60/50 cm box' : '24/20 in box');
+  if (mv.note) parts.push(mv.note);
+  return parts.length ? ` (${parts.join(', ')})` : '';
+}
+
+function moveText(mv, reps, units) {
+  const amount = mv.unit === 'cal' ? `${reps}${mv.fem ? '/' + Math.round((reps * mv.fem) / mv.reps) : ''} cal` : mv.unit === 'm' ? `${reps} m` : `${reps}`;
+  return `${amount} ${mv.name}${loadText(mv, units)}`;
+}
+
+const hash = (str) => { let h = 5381; for (const c of str) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return h.toString(36); };
+
+// Pick a varied triplet: one cardio, one loaded, one bodyweight when possible.
+function pickMoves(have, used, count = 3) {
+  let avail = MOVES.filter((m) => isAvailable(m, have));
+  // Jumping jacks only when there's no other cardio option besides running
+  if (avail.some((m) => m.type === 'mono' && !m.filler && m.id !== 'run')) avail = avail.filter((m) => !m.filler);
+  const clash = (m) => chosen.some((c) => c === m || (m.family && c.family === m.family));
+  const chosen = [];
+  const least = (list) => {
+    const min = Math.min(...list.map((m) => used[m.id] || 0));
+    return pickRandom(list.filter((m) => (used[m.id] || 0) === min));
+  };
+  for (const type of shuffle(['mono', 'wl', 'gym']).slice(0, count)) {
+    const list = avail.filter((m) => m.type === type && !clash(m));
+    if (list.length) chosen.push(least(list));
   }
+  while (chosen.length < count) {
+    const list = avail.filter((m) => !clash(m));
+    if (!list.length) break;
+    chosen.push(least(list));
+  }
+  chosen.forEach((m) => (used[m.id] = (used[m.id] || 0) + 1));
+  // cardio first reads best
+  return chosen.sort((a, b) => (a.type === 'mono' ? -1 : b.type === 'mono' ? 1 : 0));
+}
+
+export function buildMetcon({ format, minutes, equipment, units = 'lb', used = {} }) {
+  const have = new Set(equipment);
+  const moves = pickMoves(have, used, format === 'EMOM' && minutes % 4 === 0 ? 4 : 3);
+  const names = moves.map((m) => m.short || m.name).join(' / ');
+  let title, lines, mins = minutes, repsPerRound = 0, stations = null;
+  if (format === 'AMRAP') {
+    title = `AMRAP ${mins}`;
+    lines = moves.map((m) => moveText(m, m.reps, units));
+    repsPerRound = moves.reduce((a, m) => a + (m.unit === 'm' ? 1 : m.reps), 0);
+    lines.unshift(`As many rounds + reps as possible in ${mins} minutes of:`);
+  } else if (format === 'EMOM') {
+    const n = moves.length;
+    mins = Math.max(n * 4, Math.round(mins / n) * n);
+    title = `EMOM ${mins}`;
+    stations = moves.map((m, i) => {
+      let reps = Math.min(m.reps, Math.round(40 / m.secs));
+      if (m.unit === 'm') reps = Math.max(100, Math.round(reps / 50) * 50);
+      return `Min ${i + 1}: ${moveText(m, reps, units)}`;
+    });
+    lines = [`Every minute on the minute for ${mins} minutes (${mins / n} rounds), rotate through:`, ...stations];
+  } else {
+    const roundSecs = moves.reduce((a, m) => a + m.reps * m.secs + 10, 0);
+    const rounds = clamp(Math.round((mins * 60 * 0.8) / roundSecs), 3, 10);
+    title = `${rounds} Rounds For Time`;
+    lines = [`${rounds} rounds for time (cap ${mins} min) of:`, ...moves.map((m) => moveText(m, m.reps, units))];
+  }
+  const name = `${title}: ${names}`;
+  return { kind: 'metcon', block: 'metcon', exerciseId: 'metcon-' + hash(name + lines.join('|')), name, format, minutes: mins, lines, stations, repsPerRound };
+}
+
+const METCON_PREF = { strength: 15, muscle: 15, general: 20, fatloss: 22, endurance: 25 };
+const FORMATS = ['AMRAP', 'EMOM', 'For Time'];
+
+function liftItem(ex, focus, goal, strMin, experience) {
+  if (FOCUS[focus].type === 'oly') {
+    const m = clamp(Math.round(strMin), 8, 16);
+    const reps = goal === 'strength' ? '1-2' : goal === 'fatloss' || goal === 'endurance' ? '3' : '2';
+    return {
+      kind: ex.kind, block: 'strength', exerciseId: ex.id, pattern: ex.pattern, focus, emom: m, sets: m, reps, rest: 0, minutes: m,
+      scheme: `EMOM ${m} min: ${reps} reps every minute`,
+      note: 'Start light and build across the EMOM. Every rep should be fast and crisp, so stay at a weight you can move cleanly.',
+    };
+  }
+  let sets = clamp(Math.floor(strMin / 2.5), 3, 6) - (experience === 'beginner' ? 1 : 0);
+  sets = Math.max(3, sets);
+  const reps = ex.bw ? (goal === 'strength' ? '3-5' : '5-8') : { strength: '3', muscle: '8', fatloss: '6', endurance: '10', general: '5' }[goal];
+  const rest = goal === 'strength' ? 150 : goal === 'muscle' ? 90 : 120;
+  return {
+    kind: ex.kind, block: 'strength', exerciseId: ex.id, pattern: ex.pattern, focus, sets, reps, rest, minutes: strMin,
+    scheme: `${sets}×${reps} · rest ${rest >= 120 ? `${rest / 60} min` : `${rest}s`}`,
+    note: ex.bw ? 'Add weight (vest or dumbbell) or slow the tempo when the reps get easy.' : 'Do 2–3 warm-up sets, then work at a weight that leaves 1–2 good reps in reserve. Add a little weight when every set feels solid.',
+  };
+}
+
+const WARM_MOBILITY = [
+  ['10 air squats', []], ['5 inchworms with a push-up', []], ['10 glute bridges', []], ['3/side world’s greatest stretch', []],
+  ['10 hip swings per leg', []], ['10 walking lunges', []], ['10 band pull-aparts', ['bands']], ['5 scap pull-ups', ['pullup']],
+  ['10 box step-ups', ['box']], ['10 light KB deadlifts', ['kettlebell']], ['10 arm circles each way', []],
+];
+
+function warmupItem(minutes, lift, metcon, have) {
+  const cardio = have.has('rower') ? 'Row 250 m easy' : have.has('bike') ? 'Bike 1 min easy' : have.has('jumprope') ? '1 min easy jump rope' : '200 m jog (or 1 min jumping jacks)';
+  const mob = shuffle(WARM_MOBILITY.filter(([, eq]) => eq.every((e) => have.has(e)))).slice(0, 3).map(([t]) => t);
+  return {
+    kind: 'warmup', block: 'warmup', title: 'Warm-up', minutes,
+    lines: [
+      '2–3 easy rounds of:', `• ${cardio}`, ...mob.map((t) => `• ${t}`),
+      `Then 3–4 build-up sets of ${lift.name}, light → working weight.`,
+      `Finally, 1 slow practice round of the metcon movements.`,
+    ],
+  };
+}
+
+const ACCESSORY_PATTERNS = { squat: ['hpull', 'core'], clean: ['hpush', 'core'], press: ['hpull', 'core'], hinge: ['vpull', 'core'], snatch: ['lunge', 'core'], pull: ['hpush', 'core'] };
+
+export function generatePlan(profile) {
+  const goal = METCON_PREF[profile.goal] ? profile.goal : 'general';
+  const days = clamp(Number(profile.days) || 3, 1, 6);
+  const M = Math.max(30, Number(profile.minutes) || 45);
+  const have = new Set(profile.equipment || []);
+  const units = profile.units || 'lb';
+  const used = {};
+
+  const warm = M >= 50 ? 10 : M >= 40 ? 8 : 6;
+  const cool = M >= 50 ? 5 : 0;
+  let met = Math.min(clamp(METCON_PREF[goal], 15, 25), Math.max(15, M - warm - cool - 10));
+  let str = clamp(M - warm - cool - met - 2, 10, 20);
+  const leftover = M - warm - cool - met - str - 2;
+
+  const sessions = [];
+  for (let i = 0; i < days; i++) {
+    const focus = FOCUS_ORDER[i % FOCUS_ORDER.length];
+    const lift = liftAlternatives(focus, [...have])[0] || BY_ID['bw-squat'];
+    const metcon = buildMetcon({ format: FORMATS[i % FORMATS.length], minutes: met, equipment: [...have], units, used });
+    const items = [warmupItem(warm, lift, metcon, have), liftItem(lift, focus, goal, str, profile.experience), metcon];
+    if (leftover >= 8) {
+      const usedIds = new Set([lift.id]);
+      const patterns = ACCESSORY_PATTERNS[focus].slice(leftover >= 16 ? 0 : 1);
+      for (const p of patterns) {
+        const opts = alternativesFor(p, [...have]).filter((e) => !usedIds.has(e.id));
+        const ex = opts[i % Math.max(1, opts.length)];
+        if (!ex) continue;
+        usedIds.add(ex.id);
+        items.push({ kind: ex.kind, block: 'accessory', exerciseId: ex.id, pattern: ex.pattern, sets: 3, reps: ex.kind === 'timed' ? '30-45s' : '10-15', rest: 60 });
+      }
+    }
+    if (cool) items.push({ kind: 'note', block: 'cooldown', title: 'Cool-down', minutes: cool, lines: ['3 min easy walk, bike or row', 'Stretch hips, hamstrings and shoulders'] });
+    sessions.push({ name: `Day ${i + 1}: ${FOCUS[focus].label}`, day: SCHEDULE[days][i], focus, items });
+  }
+
+  return {
+    createdAt: Date.now(), style: 'crossfit', goal, days, minutes: M, equipment: [...have], units, experience: profile.experience,
+    note: `Each session: warm-up → ${goal === 'strength' ? 'heavy' : 'strength'} or Olympic lift → ${met}-minute metcon. Weights are written as men's/women's standard (e.g. 53/35 lb). Scale loads, reps and box height so you can keep moving, and record your score to track progress.`,
+    sessions,
+  };
 }
 
 const SCHEDULE = {
@@ -215,94 +416,18 @@ const SCHEDULE = {
   5: ['Mon', 'Tue', 'Wed', 'Fri', 'Sat'], 6: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
 };
 
-const FALLBACK = { vpull: 'hpull', hpull: 'vpull', delts: 'vpush', biceps: 'hpull', triceps: 'hpush', calves: 'lunge' };
-
 export function estimateMinutes(item) {
-  if (item.kind === 'cardio') return item.minutes || 0;
-  return (item.sets * (40 + item.rest)) / 60 + 1;
+  if (item.minutes) return item.minutes;
+  if (item.kind === 'cardio') return 0;
+  return (item.sets * (40 + (item.rest || 0))) / 60 + 1;
 }
 
-export function generatePlan(profile) {
-  const goal = SCHEMES[profile.goal] ? profile.goal : 'general';
-  const scheme = SCHEMES[goal];
-  const days = Math.min(6, Math.max(1, Number(profile.days) || 3));
-  const minutes = Math.max(15, Number(profile.minutes) || 45);
-  const have = new Set(profile.equipment || []);
-  const circuit = minutes <= 20;
-  const warmup = circuit ? 2 : 5;
-  const budget = minutes - warmup;
-  const expAdj = profile.experience === 'beginner' ? -1 : profile.experience === 'advanced' ? 1 : 0;
-  const usage = {};
+export const sessionMinutes = (s) => Math.round(s.items.reduce((a, it) => a + estimateMinutes(it), 0) + (s.items.some((it) => it.kind === 'warmup') ? 0 : 5));
 
-  const pick = (pattern, used, depth = 0) => {
-    const cands = EXERCISES.filter((e) => e.pattern === pattern && isAvailable(e, have) && !used.has(e.id));
-    if (!cands.length) return depth === 0 && FALLBACK[pattern] ? pick(FALLBACK[pattern], used, 1) : null;
-    const n = usage[pattern] || 0;
-    usage[pattern] = n + 1;
-    const pool = goal === 'strength' && COMPOUND.has(pattern) ? cands.slice(0, 2) : cands.slice(0, 3);
-    return pool[n % pool.length];
-  };
-
-  const makeItem = (ex, pattern) => {
-    const base = ex.kind === 'timed' ? scheme.timed : COMPOUND.has(pattern) ? scheme.compound : scheme.accessory;
-    let sets = base.sets + (COMPOUND.has(pattern) || expAdj < 0 ? expAdj : 0);
-    sets = Math.max(2, sets);
-    return { exerciseId: ex.id, pattern: ex.pattern, kind: ex.kind, sets, reps: base.reps, rest: circuit ? 20 : base.rest };
-  };
-
-  const cardioPick = (used) => pick('cardio', used);
-
-  const planDays = splitFor(goal, days).map((tpl, i) => {
-    const used = new Set();
-    const items = [];
-    if (tpl.cardio) {
-      const main = cardioPick(used);
-      const coreTime = budget >= 25 ? 6 : 0;
-      if (main) { used.add(main.id); items.push({ exerciseId: main.id, pattern: 'cardio', kind: 'cardio', minutes: Math.max(10, round5(budget - coreTime)) }); }
-      if (coreTime) {
-        const core = pick('core', used);
-        if (core) items.push({ ...makeItem(core, 'core'), sets: 2 });
-      }
-      return { name: tpl.name, day: SCHEDULE[days][i], focus: 'Cardio', items, note: 'Keep most of this session at a pace where you could still hold a conversation.' };
-    }
-
-    let cardioMin = 0;
-    if (scheme.cardioShare && (goal !== 'general' || minutes >= 40)) {
-      cardioMin = Math.min(Math.round(budget * 0.5), Math.max(scheme.cardioMin, round5(budget * scheme.cardioShare)));
-    }
-    let remaining = budget - cardioMin;
-    for (const pattern of tpl.slots) {
-      const ex = pick(pattern, used);
-      if (!ex) continue;
-      const item = makeItem(ex, pattern);
-      let cost = estimateMinutes(item);
-      while (cost > remaining && item.sets > 2 && items.length < 3) { item.sets -= 1; cost = estimateMinutes(item); }
-      if (cost > remaining) {
-        if (items.length === 0) { item.sets = 2; items.push(item); used.add(ex.id); }
-        break;
-      }
-      items.push(item);
-      used.add(ex.id);
-      remaining -= cost;
-    }
-    if (cardioMin) {
-      const c = cardioPick(used);
-      if (c) items.push({ exerciseId: c.id, pattern: 'cardio', kind: 'cardio', minutes: cardioMin });
-    }
-    const note = circuit ? 'Circuit: do one set of each exercise back-to-back, resting about 20 seconds between moves, then repeat.' : '';
-    return { name: tpl.name, day: SCHEDULE[days][i], items, note };
-  });
-
-  return {
-    createdAt: Date.now(),
-    goal,
-    days,
-    minutes,
-    equipment: [...have],
-    experience: profile.experience,
-    note: NOTES[goal],
-    sessions: planDays,
-  };
+// One-line summary used on the Train and Plan screens: [title, detail]
+export function itemSummary(it, nameOf) {
+  if (it.kind === 'warmup' || it.kind === 'note') return [it.title, `${it.minutes} min`];
+  if (it.kind === 'metcon') return [it.name, `${it.minutes} min`];
+  if (it.kind === 'cardio') return [nameOf(it.exerciseId), `${it.minutes} min`];
+  return [nameOf(it.exerciseId), it.scheme || `${it.sets} × ${it.reps}`];
 }
-
-function round5(n) { return Math.max(5, Math.round(n / 5) * 5); }

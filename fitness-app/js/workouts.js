@@ -1,7 +1,7 @@
 // Helpers for reading logged workouts and computing progress metrics.
 import { state } from './store.js';
 import { getExercise } from './data.js';
-import { round } from './util.js';
+import { round, fmtSecs } from './util.js';
 
 export const exInfo = (id) => getExercise(id, state.customExercises);
 export const exName = (id, fallback) => exInfo(id)?.name || fallback || 'Exercise';
@@ -26,6 +26,15 @@ export const e1rm = (w, r) => (!w || !r ? 0 : r === 1 ? w : w * (1 + r / 30));
 
 export function sessionMetrics(ex) {
   const s = ex.sets;
+  if (ex.kind === 'metcon') {
+    const x = s[0] || {};
+    const time = (x.min || 0) * 60 + (x.secs || 0);
+    return {
+      score: x.rounds != null ? round(x.rounds + (x.reps || 0) / (ex.repsPerRound || 100), 2) : null,
+      time: time || null,
+      rounds: x.rounds ?? null,
+    };
+  }
   if (ex.kind === 'cardio') {
     const minutes = s.reduce((a, x) => a + (x.min || 0), 0);
     const distance = s.reduce((a, x) => a + (x.dist || 0), 0);
@@ -48,6 +57,11 @@ export function sessionMetrics(ex) {
 }
 
 export function setText(ex, x) {
+  if (ex.kind === 'metcon') {
+    if (ex.format === 'AMRAP') return `${x.rounds ?? 0} rounds + ${x.reps ?? 0} reps`;
+    if (ex.format === 'For Time') return fmtSecs((x.min || 0) * 60 + (x.secs || 0));
+    return `${x.rounds ?? 0} rounds`;
+  }
   if (ex.kind === 'cardio') {
     const parts = [];
     if (x.min) parts.push(`${x.min} min`);

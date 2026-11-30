@@ -28,14 +28,17 @@ const METRICS = {
     ['pace', 'Pace', () => `min/${dUnit()}`],
   ],
 };
-const LOWER_IS_BETTER = new Set(['pace']);
+METRICS.AMRAP = [['score', 'Rounds', () => 'rounds']];
+METRICS['For Time'] = [['time', 'Time', () => '']];
+METRICS.EMOM = [['rounds', 'Rounds completed', () => 'rounds']];
+const LOWER_IS_BETTER = new Set(['pace', 'time']);
 
 // exerciseId -> [{ date, ex }] oldest first
 function history() {
   const map = new Map();
   for (const w of [...sortedWorkouts()].reverse()) {
     for (const ex of w.exercises) {
-      if (!map.has(ex.exerciseId)) map.set(ex.exerciseId, { name: ex.name, kind: ex.kind, sessions: [], lastDate: w.date });
+      if (!map.has(ex.exerciseId)) map.set(ex.exerciseId, { name: ex.name, kind: ex.kind, format: ex.format, sessions: [], lastDate: w.date });
       const h = map.get(ex.exerciseId);
       h.sessions.push({ date: w.date, ex });
       h.lastDate = w.date;
@@ -46,6 +49,7 @@ function history() {
 }
 
 function groupFor(h) {
+  if (h.kind === 'metcon') return h.format || 'AMRAP';
   if (h.kind === 'cardio' || h.kind === 'timed') return h.kind;
   const weighted = h.sessions.some((s) => s.ex.sets.some((x) => x.weight));
   return weighted ? 'strength' : 'bodyweight';
@@ -53,6 +57,7 @@ function groupFor(h) {
 
 function fmtVal(key, v) {
   if (v == null) return '—';
+  if (key === 'time') return fmtSecs(v);
   if (key === 'pace') return `${fmtSecs(v * 60)} /${dUnit()}`;
   if (key === 'maxSecs' || key === 'totalSecs') return v >= 120 ? fmtSecs(v) : `${v}s`;
   return `${round(v, 1).toLocaleString()}`;
@@ -105,6 +110,7 @@ export function render() {
         <div class="stat"><b>${fmtVal(metric, last)}</b><span>Latest</span></div>
         <div class="stat"><b class="${change == null ? '' : improving ? 'up' : 'down'}">${change == null ? '—' : `${change > 0 ? '+' : ''}${metric === 'pace' ? round(change, 2) : round(change, 1)}`}</b><span>${pct != null ? `${pct > 0 ? '+' : ''}${round(pct, 0)}% ` : ''}since first</span></div>
       </div>
+      ${h.kind === 'metcon' ? `<p class="muted small">Metcon charts fill in when you repeat the same workout (use <b>Repeat</b> in History).</p>` : ''}
       <p class="muted small">● Larger dots mark a new personal record.${group === 'strength' ? ' Est. 1-rep max uses the Epley formula, so it compares sets with different rep counts.' : ''}</p>
     </section>
     <section class="card">
