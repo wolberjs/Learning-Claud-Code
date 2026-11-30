@@ -4,7 +4,7 @@ import { dateStr, todayStr, MONTHS, addDays, weekStart, esc, fmtDate } from './u
 // levelFor(dateString) -> { cls: string, title: string } ; cls '' = no data
 export function monthCalendar({ year, month, levelFor, action, navAction }) {
   const first = new Date(year, month, 1);
-  const lead = (first.getDay() + 6) % 7; // Monday first
+  const lead = first.getDay(); // Sunday first
   const daysIn = new Date(year, month + 1, 0).getDate();
   const today = todayStr();
   const cells = [];
@@ -24,12 +24,12 @@ export function monthCalendar({ year, month, levelFor, action, navAction }) {
       <button class="icon-btn" data-action="${navAction}" data-dir="1" aria-label="Next month" ${atCurrent ? 'disabled' : ''}>›</button>
     </div>
     <div class="cal-grid">
-      ${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d) => `<span class="cal-dow">${d}</span>`).join('')}
+      ${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => `<span class="cal-dow">${d}</span>`).join('')}
       ${cells.join('')}
     </div>`;
 }
 
-// GitHub-style strip of the last N weeks (columns = weeks, rows = Mon..Sun)
+// GitHub-style strip of the last N weeks (columns = weeks, rows = Sun..Sat)
 export function yearStrip({ weeks = 26, levelFor, action }) {
   const today = todayStr();
   const start = addDays(weekStart(today), -7 * (weeks - 1));

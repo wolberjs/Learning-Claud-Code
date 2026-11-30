@@ -39,10 +39,10 @@ export const round = (n, dp = 1) => Math.round(n * 10 ** dp) / 10 ** dp;
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// Monday-based start of week
+// Sunday-based start of week
 export const weekStart = (s) => {
   const d = parseDate(s);
-  const dow = (d.getDay() + 6) % 7;
+  const dow = d.getDay(); // Sunday = 0
   d.setDate(d.getDate() - dow);
   return dateStr(d);
 };
