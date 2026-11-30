@@ -7,12 +7,14 @@ import * as settings from './views/settings.js';
 import * as benchmarks from './views/benchmarks.js';
 import { checkNewMilestones } from './milestones.js';
 import { fmtSecs } from './util.js';
+import { state } from './store.js';
 
 const VIEWS = { train, plan, history, progress, alcohol, settings, benchmarks };
 const TITLES = { train: 'Train', plan: 'Edit plan', benchmarks: 'Benchmarks', history: 'History', progress: 'Progress', alcohol: 'Alcohol', settings: 'Settings' };
 
 const $view = document.getElementById('view');
 const $title = document.getElementById('title');
+const $subtitle = document.getElementById('subtitle');
 const $modal = document.getElementById('modal');
 let current = null;
 
@@ -33,7 +35,11 @@ export function render({ keepScroll = true } = {}) {
   const scroll = window.scrollY;
   const changed = current !== view;
   current = view;
-  $title.textContent = TITLES[route];
+  $title.textContent = view.title?.() || TITLES[route];
+  $subtitle.textContent = view.subtitle?.() || '';
+  const area = route === 'alcohol' ? 'alcohol' : route === 'progress' ? 'progress' : route === 'train' && state.active ? 'workout' : 'train';
+  document.body.classList.remove('area-train', 'area-alcohol', 'area-progress', 'area-workout');
+  document.body.classList.add('area-' + area);
   $view.innerHTML = view.render();
   const tab = route === 'plan' || route === 'benchmarks' ? 'train' : route; // these screens live under Train
   document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.route === tab));
@@ -41,6 +47,14 @@ export function render({ keepScroll = true } = {}) {
   checkNewMilestones(toast);
   window.scrollTo(0, changed || !keepScroll ? 0 : scroll);
 }
+
+// ---------- Theme ----------
+export function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme || 'light';
+  const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0B1020' : '#F6F7FB');
+}
+applyTheme(state.settings.theme || 'light');
 
 // ---------- Modal ----------
 let modalActions = {};

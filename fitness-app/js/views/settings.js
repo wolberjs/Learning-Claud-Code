@@ -1,10 +1,16 @@
 import { state, save, replaceState, resetState } from '../store.js';
 import { esc, todayStr, money } from '../util.js';
-import { render as rerender, toast, go } from '../app.js';
+import { render as rerender, toast, go, applyTheme } from '../app.js';
 
 export function render() {
   const s = state.alcohol.settings;
   return `
+    <section class="card">
+      <h3>Appearance</h3>
+      <div class="seg">
+        ${[['light', '☀️ Light'], ['dark', '🌙 Dark'], ['system', '📱 System']].map(([t, l]) => `<button class="${(state.settings.theme || 'light') === t ? 'on' : ''}" data-action="theme" data-t="${t}">${l}</button>`).join('')}
+      </div>
+    </section>
     <section class="card">
       <h3>Units</h3>
       <div class="seg">
@@ -32,6 +38,7 @@ export function render() {
 }
 
 export const actions = {
+  theme: (el) => { state.settings.theme = el.dataset.t; save(); applyTheme(el.dataset.t); rerender(); },
   units: (el) => { state.settings.units = el.dataset.u; save(); rerender(); },
   'open-spend': () => go('alcohol'),
   export: () => {

@@ -2,9 +2,10 @@
 import { state, save } from './store.js';
 import { alcoholStats, savings, goalWeeks } from './views/alcohol.js';
 import { BENCHMARKS } from './benchmarks.js';
+import { confetti } from './fx.js';
 import { weekStart, addDays, todayStr, esc, money } from './util.js';
 
-function longestWeekStreak() {
+export function longestWeekStreak() {
   const weeks = [...new Set(state.workouts.map((w) => weekStart(w.date)))].sort();
   let best = 0, run = 0, prev = null;
   for (const wk of weeks) {
@@ -73,7 +74,7 @@ export function checkNewMilestones(toast) {
     if (!fresh.length) return;
     state.milestones = [...seen, ...ids.filter((id) => !seen.has(id))];
     save();
-    setTimeout(() => toast(fresh[fresh.length - 1]), 900);
+    setTimeout(() => { toast(fresh[fresh.length - 1]); confetti(); }, 900);
   } catch (e) {
     console.warn('milestones', e);
   }

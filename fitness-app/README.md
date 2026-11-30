@@ -20,6 +20,12 @@ A private, offline-capable web app you install on your phone's home screen. Ther
 - **Alcohol**: a heat-map calendar (green = alcohol-free, yellow → red = more drinks), days since your last drink, your longest alcohol-free run, and **money saved** compared with your previous average spending.
 - **Settings**: lb/kg units, plus export/import backup and data reset.
 
+## Design
+
+Light "soft UI" by default, with a **Light / Dark / System** switch in Settings. Each area has its own color: blue for training, coral for workouts in progress, mint for alcohol tracking and amber for money. The Train tab is a bento-style dashboard with a week strip, today's workout, activity rings (workouts, alcohol-free days, savings goal), your streak and latest PR. Confetti marks PRs and milestones.
+
+Font: [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans), bundled in `fonts/` under the SIL Open Font License (`fonts/OFL.txt`) so it works offline. The app icon source is `icons/icon.svg`.
+
 ## Money saved: how it's calculated
 
 ```

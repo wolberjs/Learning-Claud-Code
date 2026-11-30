@@ -215,24 +215,27 @@ function savingsCard() {
     </section>`;
 }
 
+export const title = () => 'Alcohol';
+export const subtitle = () => {
+  const st = alcoholStats();
+  return st.since ? `${st.since} day${st.since === 1 ? '' : 's'} alcohol-free 🌱` : 'One day at a time';
+};
+
 export function render() {
   const today = todayStr();
   const t = A().log[today];
   const st = alcoholStats();
   return `
     ${savingsCard()}
-    <section class="card">
-      <div class="row-between"><h3>Today</h3><span class="pill ${t ? (t.drinks ? 'pill-warn' : 'pill-good') : ''}">${t ? (t.drinks ? `${t.drinks} drink${t.drinks === 1 ? '' : 's'}` : 'Alcohol-free') : 'Not logged'}</span></div>
-      <div class="today-row">
-        <button class="btn good" data-action="af-today">✓ Alcohol-free</button>
-        <div class="stepper">
-          <button class="icon-btn" data-action="drink" data-d="-1" aria-label="One fewer drink">−</button>
-          <span>${t?.drinks ?? 0}</span>
-          <button class="icon-btn" data-action="drink" data-d="1" aria-label="One more drink">+</button>
-        </div>
+    <div class="quick">
+      <button class="btn-af ${t && !t.drinks ? 'on' : ''}" data-action="af-today"><i>✓</i>${t && !t.drinks ? 'Alcohol-free today!' : 'Alcohol-free today'}</button>
+      <div class="stepper">
+        <button class="icon-btn" data-action="drink" data-d="-1" aria-label="One fewer drink">−</button>
+        <span>${t?.drinks ?? 0}</span>
+        <button class="icon-btn" data-action="drink" data-d="1" aria-label="One more drink">+</button>
       </div>
-      <button class="link small" data-action="day" data-date="${today}">Add amount spent or edit today →</button>
-    </section>
+    </div>
+    <p class="center" style="margin:-4px 0 14px"><button class="link small" data-action="day" data-date="${today}">${t ? (t.drinks ? `${t.drinks} drink${t.drinks === 1 ? '' : 's'} today · ` : '') : ''}Add amount spent or edit today →</button></p>
     ${goalCard()}
     <section class="stats">
       <div class="stat"><b>${st.since ?? '—'}</b><span>Days since last drink</span></div>
