@@ -3,6 +3,7 @@ import { EQUIPMENT, GOALS, generatePlan, alternativesFor, liftAlternatives, buil
 import { exName } from '../workouts.js';
 import { esc } from '../util.js';
 import { render as rerender, toast, go } from '../app.js';
+import { openEventEditor } from './train.js';
 
 const MINUTES = [30, 40, 45, 50, 60, 75, 90];
 
@@ -35,7 +36,8 @@ export function render() {
       </div>
       <button class="btn primary block" data-action="generate">${p ? 'Rebuild my plan' : 'Build my plan'}</button>
     </section>
-    ${p ? renderSummary(p) : ''}`;
+    ${p ? renderSummary(p) : ''}
+    ${state.settings.event ? '' : '<p class="center"><button class="link" data-action="add-event">🏁 Add a race countdown to Train</button></p>'}`;
 }
 
 function renderSummary(p) {
@@ -97,6 +99,7 @@ export function swapItem(el) {
 }
 
 export const actions = {
+  'add-event': () => openEventEditor(),
   generate: () => {
     if (state.plan && !confirm('Replace your current plan with a new one? Your logged workouts are kept.')) return;
     state.plan = generatePlan({ ...state.profile, units: state.settings.units });

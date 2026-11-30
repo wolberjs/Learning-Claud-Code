@@ -560,3 +560,17 @@ select.rpe { margin: 0; min-height: 46px; padding: 4px 6px; text-align: center; 
 }
 /* Info links on lift cards stay blue so they don't read as warnings on the coral workout screen */
 body.area-workout .ex-card .last, body.area-workout .ex-card .link { color: var(--blue); }
+
+/* Race countdown */
+.countdown {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; cursor: pointer;
+  background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); color: #fff; position: relative; overflow: hidden;
+}
+.countdown::after { content: ''; position: absolute; right: -40px; bottom: -70px; width: 170px; height: 170px; border-radius: 50%; background: radial-gradient(circle, rgba(251, 191, 36, .35), transparent 70%); }
+.countdown .eyebrow { color: #FBBF24; }
+.cd-left { flex: 1; min-width: 0; position: relative; z-index: 1; }
+.cd-big { font-size: 2.6rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1.05; margin-top: 4px;
+  background: linear-gradient(90deg, #FDE68A, #FBBF24 60%, #F59E0B); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.cd-big small { font-size: 1.1rem; letter-spacing: 0; }
+.cd-sub { font-size: 0.86rem; font-weight: 700; color: #CBD5E1; margin-top: 2px; }
+.cd-edit { position: relative; z-index: 1; width: 34px; height: 34px; border-radius: 50%; background: rgba(255, 255, 255, .1); display: grid; place-items: center; color: #CBD5E1; flex: none; }

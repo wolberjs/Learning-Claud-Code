@@ -7,7 +7,7 @@ import { exInfo, exName, wUnit, dUnit, lastPerformance, sortedWorkouts, setsSumm
 import { weekStatus, savings } from './alcohol.js';
 import { longestWeekStreak } from '../milestones.js';
 import { confetti } from '../fx.js';
-import { esc, uid, todayStr, num, fmtDate, fmtSecs, weekStart, fmtDuration, addDays, parseDate } from '../util.js';
+import { esc, uid, todayStr, num, fmtDate, fmtSecs, weekStart, fmtDuration, addDays, parseDate, daysBetween } from '../util.js';
 import { render as rerender, openModal, closeModal, toast, startRest, go } from '../app.js';
 
 let clock = null;
@@ -192,6 +192,7 @@ function renderIdle() {
   return `
     <div class="weekstrip">${strip}</div>
     ${hero}
+    ${countdownCard()}
     <div class="bento">
       <a class="tile rings" href="#/progress">
         ${rings(ringList)}
@@ -278,6 +279,54 @@ function renderBlock(ex, i) {
       </div>
       <ul class="wod">${ex.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
     </section>`;
+}
+
+// ---------- Race countdown ----------
+
+function countdownCard() {
+  const ev = state.settings.event;
+  if (!ev?.date) return '';
+  const days = daysBetween(todayStr(), ev.date);
+  if (days < -7) return ''; // hide a week after the race
+  const when = parseDate(ev.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  let big, sub;
+  if (days > 0) {
+    big = `${days}<small> day${days === 1 ? '' : 's'}</small>`;
+    const w = Math.floor(days / 7), d = days % 7;
+    sub = days >= 7 ? `${w} week${w === 1 ? '' : 's'}${d ? `, ${d} day${d === 1 ? '' : 's'}` : ''} to go` : 'Final week. Taper and rest up!';
+  } else if (days === 0) {
+    big = 'Race day!'; sub = 'You did the work. Go get it. 💪';
+  } else {
+    big = 'Done! 🎉'; sub = `${-days} day${days === -1 ? '' : 's'} ago. Log your result as a workout.`;
+  }
+  return `
+    <button class="card countdown" data-action="edit-event">
+      <div class="cd-left">
+        <div class="eyebrow">🏁 ${esc(ev.name || 'Race')} · ${esc(when)}</div>
+        <div class="cd-big">${big}</div>
+        <div class="cd-sub">${esc(sub)}</div>
+      </div>
+      <span class="cd-edit" aria-hidden="true">✎</span>
+    </button>`;
+}
+
+export function openEventEditor() {
+  const ev = state.settings.event || { name: '', date: '' };
+  openModal(`
+    <div class="sheet-head"><h3>Race countdown</h3><button class="icon-btn" data-action="close">✕</button></div>
+    <label>Event name <input id="ev-name" value="${esc(ev.name)}" placeholder="e.g. HYROX"></label>
+    <label>Date <input id="ev-date" type="date" value="${esc(ev.date)}" min="${todayStr()}"></label>
+    <button class="btn primary block" data-action="save">Save</button>
+    ${state.settings.event ? '<button class="btn block danger-ghost" data-action="remove">Remove countdown</button>' : ''}`, {
+    close: closeModal,
+    save: () => {
+      const date = document.getElementById('ev-date').value;
+      if (!date) return toast('Pick a date');
+      state.settings.event = { name: document.getElementById('ev-name').value.trim() || 'Race', date };
+      save(); closeModal(); rerender(); toast('Countdown saved');
+    },
+    remove: () => { state.settings.event = null; save(); closeModal(); rerender(); },
+  });
 }
 
 const EFFORT_COLORS = { 5: '#22C55E', 6: '#84CC16', 7: '#EAB308', 8: '#F59E0B', 9: '#F97316', 10: '#EF4444' };
@@ -516,6 +565,7 @@ function clean(o) {
 export const actions = {
   'start-plan': (el) => startPlanSession(Number(el.dataset.i)),
   'start-empty': () => startWorkout({ name: 'Workout' }),
+  'edit-event': openEventEditor,
   swap: swapItem,
   'add-exercise': openPicker,
   'remove-ex': (el) => {

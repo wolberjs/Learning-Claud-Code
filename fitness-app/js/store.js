@@ -4,7 +4,7 @@ const KEY = 'fitlog.v1';
 
 export const defaults = () => ({
   version: 1,
-  settings: { units: 'lb', theme: 'light' },
+  settings: { units: 'lb', theme: 'light', event: { name: 'HYROX', date: '2027-03-27' } }, // event: race countdown on Train (null = hidden)
   profile: { goal: 'general', days: 3, minutes: 45, experience: 'intermediate', equipment: ['dumbbells', 'bench'] },
   plan: null,
   planCursor: 0,
