@@ -1,8 +1,10 @@
-import { state } from '../store.js';
-import { sessionMetrics, sortedWorkouts, setText, wUnit, dUnit } from '../workouts.js';
+import { state, save } from '../store.js';
+import { sessionMetrics, sortedWorkouts, setText, wUnit, dUnit, liftMax, exName } from '../workouts.js';
+import { insightsCard } from '../insights.js';
+import { milestonesCard } from '../milestones.js';
 import { esc, fmtDate, todayStr, weekStart, addDays, round, fmtSecs } from '../util.js';
 import { lineChart, barChart } from '../charts.js';
-import { render as rerender } from '../app.js';
+import { render as rerender, openModal, closeModal, toast } from '../app.js';
 
 let selected = null;
 let metric = null;
@@ -64,6 +66,70 @@ function fmtVal(key, v) {
 }
 
 export function render() {
+  return `${prBoard()}${renderCharts()}${insightsCard()}${milestonesCard('training')}`;
+}
+
+// ---------- PR board + percentage calculator ----------
+
+function prBoard() {
+  const ids = new Set(Object.keys(state.maxes || {}));
+  for (const w of state.workouts) for (const e of w.exercises) if (e.kind === 'strength' && e.sets.some((x) => x.weight)) ids.add(e.exerciseId);
+  const rows = [...ids].map((id) => ({ id, name: exName(id, findName(id)), ...liftMax(id) })).filter((r) => r.value).sort((a, b) => a.name.localeCompare(b.name));
+  if (!rows.length) return '';
+  const row = (r) => `<button class="pr-row" data-action="calc" data-id="${esc(r.id)}"><span>${esc(r.name)}</span><span><b>${r.value}</b> ${wUnit()}<span class="muted small">${r.tested ? ' tested' : ' est.'}</span> ›</span></button>`;
+  return `
+    <section class="card">
+      <div class="row-between"><h3>Personal records</h3><span class="muted small">1-rep max</span></div>
+      ${rows.slice(0, 8).map(row).join('')}
+      ${rows.length > 8 ? `<details><summary class="link small">Show all ${rows.length} lifts</summary>${rows.slice(8).map(row).join('')}</details>` : ''}
+      <p class="muted small">Tap a lift for its percentage chart, or to enter a tested max. "est." is estimated from your best logged set.</p>
+    </section>`;
+}
+
+function findName(id) {
+  for (const w of state.workouts) for (const e of w.exercises) if (e.exerciseId === id) return e.name;
+  return id;
+}
+
+export function openCalculator(id) {
+  const u = wUnit();
+  const inc = u === 'kg' ? 2.5 : 5;
+  const m = liftMax(id);
+  const name = exName(id, findName(id));
+  const roundTo = (v) => Math.round(v / inc) * inc;
+  const table = (max) => {
+    if (!max) return '<p class="muted small">Enter your 1-rep max to see the chart.</p>';
+    const pcts = [50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100];
+    const reps = [3, 5, 8, 10];
+    return `
+      <table class="table pct-table"><thead><tr><th>%</th><th class="right">${u}</th><th>%</th><th class="right">${u}</th></tr></thead><tbody>
+        ${pcts.slice(0, 6).map((p, k) => { const q = pcts[k + 6]; return `<tr><td>${p}%</td><td class="right"><b>${roundTo((max * p) / 100)}</b></td>${q ? `<td>${q}%</td><td class="right"><b>${roundTo((max * q) / 100)}</b></td>` : '<td></td><td></td>'}</tr>`; }).join('')}
+      </tbody></table>
+      <p class="small"><b>Estimated rep maxes:</b> ${reps.map((r) => `${r}RM ${roundTo(max / (1 + r / 30))}`).join(' · ')}</p>`;
+  };
+  openModal(`
+    <div class="sheet-head"><h3>${esc(name)}</h3><button class="icon-btn" data-action="close">✕</button></div>
+    <label>1-rep max (${u}) <input id="c-max" type="number" inputmode="decimal" min="0" step="any" value="${m.value ?? ''}"></label>
+    <p class="muted small">${m.tested ? `Tested max saved${m.testedDate ? ` on ${esc(fmtDate(m.testedDate))}` : ''}.` : m.est ? `Estimated from your best logged set (heaviest: ${m.heaviest} ${u}).` : 'No sets logged yet. Enter a max to see the chart.'}${m.tested && m.est ? ` Estimate from logs: ${m.est} ${u}.` : ''}</p>
+    <div id="c-table">${table(m.value)}</div>
+    <p class="muted small">Weights are rounded to the nearest ${inc} ${u}.</p>
+    <button class="btn primary block" data-action="save-max">Save as my tested 1RM</button>
+    ${m.tested ? '<button class="btn block danger-ghost" data-action="clear-max">Clear tested max</button>' : ''}`, {
+    close: closeModal,
+    'save-max': () => {
+      const v = parseFloat(document.getElementById('c-max').value);
+      if (!(v > 0)) return toast('Enter a weight first');
+      state.maxes[id] = { weight: v, date: todayStr() };
+      save(); closeModal(); rerender(); toast('1RM saved');
+    },
+    'clear-max': () => { delete state.maxes[id]; save(); closeModal(); rerender(); },
+  });
+  document.getElementById('c-max').addEventListener('input', (e) => {
+    document.getElementById('c-table').innerHTML = table(parseFloat(e.target.value) || 0);
+  });
+}
+
+function renderCharts() {
   const hist = history();
   const today = todayStr();
   const thisWeek = weekStart(today);
@@ -129,6 +195,7 @@ export function render() {
 }
 
 export const actions = {
+  calc: (el) => openCalculator(el.dataset.id),
   metric: (el) => { metric = el.dataset.k; rerender(); },
 };
 export const changes = {

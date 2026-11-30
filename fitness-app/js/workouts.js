@@ -16,7 +16,7 @@ export function lastPerformance(exerciseId, excludeId) {
   for (const w of sortedWorkouts()) {
     if (w.id === excludeId) continue;
     const e = w.exercises.find((x) => x.exerciseId === exerciseId);
-    if (e && e.sets.length) return { date: w.date, sets: e.sets };
+    if (e && e.sets.length) return { date: w.date, sets: e.sets, note: e.note || '' };
   }
   return null;
 }
@@ -56,12 +56,19 @@ export function sessionMetrics(ex) {
   };
 }
 
+const tag = (x) => (x.rx === true ? ' Rx' : x.rx === false ? ' Scaled' : '');
+const effort = (x) => (x.rpe ? ` @${x.rpe}` : '');
+
 export function setText(ex, x) {
   if (ex.kind === 'metcon') {
-    if (ex.format === 'AMRAP') return `${x.rounds ?? 0} rounds + ${x.reps ?? 0} reps`;
-    if (ex.format === 'For Time') return fmtSecs((x.min || 0) * 60 + (x.secs || 0));
-    return `${x.rounds ?? 0} rounds`;
+    if (ex.format === 'AMRAP') return `${x.rounds ?? 0} rounds + ${x.reps ?? 0} reps${tag(x)}`;
+    if (ex.format === 'For Time') return fmtSecs((x.min || 0) * 60 + (x.secs || 0)) + tag(x);
+    return `${x.rounds ?? 0} rounds${tag(x)}`;
   }
+  return baseSetText(ex, x) + effort(x);
+}
+
+function baseSetText(ex, x) {
   if (ex.kind === 'cardio') {
     const parts = [];
     if (x.min) parts.push(`${x.min} min`);
@@ -71,6 +78,23 @@ export function setText(ex, x) {
   if (ex.kind === 'timed') return `${x.secs || 0}s${x.weight ? ` @ ${x.weight}` : ''}`;
   if (x.weight) return `${x.weight}×${x.reps ?? 0}`;
   return `${x.reps ?? 0} reps`;
+}
+
+// Tested 1-rep max if you've entered one, otherwise an estimate from your logged sets.
+export function liftMax(exerciseId) {
+  const tested = state.maxes?.[exerciseId] || null;
+  let est = 0, heaviest = 0;
+  for (const w of state.workouts) {
+    for (const e of w.exercises) {
+      if (e.exerciseId !== exerciseId || e.kind !== 'strength') continue;
+      for (const x of e.sets) {
+        est = Math.max(est, e1rm(x.weight, x.reps));
+        heaviest = Math.max(heaviest, x.weight || 0);
+      }
+    }
+  }
+  est = est ? Math.round(est) : null;
+  return { tested: tested?.weight ?? null, testedDate: tested?.date ?? null, est, heaviest: heaviest || null, value: tested?.weight ?? est };
 }
 
 export const setsSummary = (ex) => ex.sets.map((x) => setText(ex, x)).join(', ');

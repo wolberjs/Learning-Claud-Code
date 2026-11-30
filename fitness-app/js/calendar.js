@@ -2,7 +2,7 @@
 import { dateStr, todayStr, MONTHS, addDays, weekStart, esc, fmtDate } from './util.js';
 
 // levelFor(dateString) -> { cls: string, title: string } ; cls '' = no data
-export function monthCalendar({ year, month, levelFor, action, navAction }) {
+export function monthCalendar({ year, month, levelFor, markFor, action, navAction }) {
   const first = new Date(year, month, 1);
   const lead = first.getDay(); // Sunday first
   const daysIn = new Date(year, month + 1, 0).getDate();
@@ -13,7 +13,8 @@ export function monthCalendar({ year, month, levelFor, action, navAction }) {
     const ds = dateStr(new Date(year, month, d));
     const future = ds > today;
     const { cls = '', title = '' } = future ? {} : levelFor(ds);
-    cells.push(`<button class="cal-cell ${cls} ${ds === today ? 'today' : ''} ${future ? 'future' : ''}" ${future ? 'disabled' : `data-action="${action}" data-date="${ds}"`} title="${esc(title)}"><span>${d}</span></button>`);
+    const mark = markFor ? markFor(ds) : '';
+    cells.push(`<button class="cal-cell ${cls} ${mark} ${ds === today ? 'today' : ''} ${future ? 'future' : ''}" ${future ? 'disabled' : `data-action="${action}" data-date="${ds}"`} title="${esc(title)}"><span>${d}</span></button>`);
   }
   const now = new Date();
   const atCurrent = year === now.getFullYear() && month === now.getMonth();

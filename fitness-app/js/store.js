@@ -11,9 +11,11 @@ export const defaults = () => ({
   workouts: [],
   active: null,
   customExercises: [],
+  maxes: {}, // exerciseId -> { weight, date } tested 1-rep maxes
+  milestones: null, // ids of milestones already celebrated
   alcohol: {
     log: {}, // 'YYYY-MM-DD' -> { drinks: number, spent: number|null }
-    settings: { amount: null, period: 'week', startDate: null, costPerDrink: null },
+    settings: { amount: null, period: 'week', startDate: null, costPerDrink: null, weeklyLimit: null, dryDays: [], goalSince: null, goalName: '', goalAmount: null },
   },
 });
 
@@ -27,6 +29,8 @@ function merge(base, saved) {
   };
   if (!Array.isArray(out.workouts)) out.workouts = [];
   if (!Array.isArray(out.customExercises)) out.customExercises = [];
+  if (!out.maxes || typeof out.maxes !== 'object') out.maxes = {};
+  if (!Array.isArray(out.alcohol.settings.dryDays)) out.alcohol.settings.dryDays = [];
   return out;
 }
 

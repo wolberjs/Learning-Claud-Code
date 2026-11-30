@@ -2,7 +2,8 @@ import { state, save } from '../store.js';
 import { EXERCISES, PATTERN_LABELS, sessionMinutes } from '../data.js';
 import { openTimer } from '../timer.js';
 import { renderSession, swapItem } from './plan.js';
-import { exInfo, exName, wUnit, dUnit, lastPerformance, sortedWorkouts, setsSummary } from '../workouts.js';
+import { openCalculator } from './progress.js';
+import { exInfo, exName, wUnit, dUnit, lastPerformance, sortedWorkouts, setsSummary, liftMax } from '../workouts.js';
 import { esc, uid, todayStr, num, fmtDate, fmtSecs, weekStart, fmtDuration } from '../util.js';
 import { render as rerender, openModal, closeModal, toast, startRest, go } from '../app.js';
 
@@ -11,8 +12,13 @@ const lastCache = new Map(); // exercise uid -> last logged performance
 
 // ---------- Starting workouts (also used by History "Repeat" / "Edit") ----------
 
-const FIELDS = ['weight', 'reps', 'secs', 'min', 'dist', 'rounds'];
-function newSet() { return { weight: null, reps: null, secs: null, min: null, dist: null, rounds: null, done: false }; }
+const FIELDS = ['weight', 'reps', 'secs', 'min', 'dist', 'rounds', 'rpe', 'rx'];
+const VALUE_FIELDS = ['weight', 'reps', 'secs', 'min', 'dist', 'rounds'];
+function newSet() { return { weight: null, reps: null, secs: null, min: null, dist: null, rounds: null, rpe: null, rx: null, done: false }; }
+
+// Effort rating (RPE): 1 = very easy, 10 = nothing left
+const rpeSelect = (val, i, j) => `<select class="rpe" data-change="rpe" data-i="${i}" data-j="${j}" aria-label="Effort 1 to 10"><option value="">–</option>${[5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => `<option value="${v}" ${val == v ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
+const noteBox = (ex, i, lastNote) => `<input class="note-input" data-input="note" data-i="${i}" value="${esc(ex.note || '')}" placeholder="${lastNote ? 'Last note: ' + esc(lastNote) : 'Notes for next time…'}">`;
 
 function activeExercise(exerciseId, target) {
   const info = exInfo(exerciseId);
@@ -114,8 +120,9 @@ function renderIdle() {
   return `
     ${next}
     <section class="card two-btns">
+      <a class="btn span2" href="#/benchmarks">🏆 Benchmark WODs</a>
       ${p ? '<a class="btn" href="#/plan">⚙︎ Edit plan</a>' : ''}
-      <button class="btn" data-action="start-empty">Empty workout</button>
+      <button class="btn ${p ? '' : 'span2'}" data-action="start-empty">Empty workout</button>
     </section>
     <section class="card">
       <div class="row-between"><h3>This week</h3><span class="pill">${thisWeek} workout${thisWeek === 1 ? '' : 's'}</span></div>
@@ -127,7 +134,9 @@ function renderIdle() {
 function placeholder(ex, j) {
   const last = lastCache.get(ex.uid);
   const ls = last ? last.sets[Math.min(j, last.sets.length - 1)] : null;
-  const prev = ex.sets[j - 1];
+  // Chain from the set above (its typed value, or what it would pre-fill) before falling back to last session
+  const above = j > 0 ? { ...placeholder(ex, j - 1), ...Object.fromEntries(Object.entries(ex.sets[j - 1]).filter(([, v]) => v != null)) } : null;
+  const prev = above;
   const targetReps = ex.target?.reps ? parseInt(ex.target.reps, 10) : null;
   const targetSecs = ex.target?.reps && /s$/.test(ex.target.reps) ? parseInt(ex.target.reps, 10) : null;
   return {
@@ -187,7 +196,7 @@ function renderMetcon(ex, i) {
   const s = ex.sets[0];
   return `
     <section class="card ex-card metcon-card">
-      <div class="row-between"><div><div class="eyebrow">Metcon · ${ex.minutes} min</div><h3>${esc(ex.format === 'For Time' ? ex.name.split(':')[0] : ex.format + ' ' + ex.minutes)}</h3></div><button class="icon-btn" data-action="remove-ex" data-i="${i}" aria-label="Remove metcon">✕</button></div>
+      <div class="row-between"><div><div class="eyebrow">${ex.exerciseId.startsWith('bm-') ? 'Benchmark' : 'Metcon'} · ${esc(ex.format)} · ${ex.minutes} min</div><h3>${esc(metconTitle(ex))}</h3></div><button class="icon-btn" data-action="remove-ex" data-i="${i}" aria-label="Remove metcon">✕</button></div>
       <ul class="wod">${(ex.lines || []).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
       <button class="btn primary block" data-action="timer" data-i="${i}">▶ Start ${esc(ex.format)} timer</button>
       ${last ? `<div class="last small">Last time (${esc(fmtDate(last.date))}): ${esc(setsSummary({ ...ex, sets: last.sets }))}</div>` : ''}
@@ -198,8 +207,18 @@ function renderMetcon(ex, i) {
         ${fields.map(([f]) => `<input type="number" inputmode="numeric" step="any" min="0" data-input="set" data-i="${i}" data-j="0" data-f="${f}" value="${s[f] ?? ''}" aria-label="${f}">`).join('')}
         <button class="check" data-action="toggle-set" data-i="${i}" data-j="0" aria-label="Mark score done">✓</button>
       </div>
+      <div class="score-meta">
+        <div class="seg small-seg">
+          <button class="${s.rx === true ? 'on' : ''}" data-action="rx" data-i="${i}" data-v="1">Rx</button>
+          <button class="${s.rx === false ? 'on' : ''}" data-action="rx" data-i="${i}" data-v="0">Scaled</button>
+        </div>
+        <label class="inline-label">Effort ${rpeSelect(s.rpe, i, 0)}</label>
+      </div>
+      ${noteBox(ex, i, last?.note)}
     </section>`;
 }
+
+const metconTitle = (ex) => (ex.exerciseId?.startsWith('bm-') ? ex.name : ex.format === 'For Time' ? ex.name.split(':')[0] : `${ex.format} ${ex.minutes}`);
 
 function renderExercise(ex, i) {
   if (ex.kind === 'warmup' || ex.kind === 'note') return renderBlock(ex, i);
@@ -211,11 +230,14 @@ function renderExercise(ex, i) {
   const t = ex.target;
   const targetText = t ? (ex.kind === 'cardio' ? `Target: ${t.minutes} min` : t.scheme ? esc(t.scheme) : `Target: ${t.sets} × ${esc(t.reps)}${t.rest ? ` · rest ${t.rest}s` : ''}`) : '';
   const lastText = last ? `Last (${esc(fmtDate(last.date))}): ${esc(setsSummary({ kind: ex.kind, sets: last.sets }))}` : '';
+  const lm = ex.kind === 'strength' ? liftMax(ex.exerciseId) : {};
+  const max = lm.value;
   const rows = ex.sets.map((s, j) => {
     const ph = placeholder(ex, j);
-    return `<div class="set-row ${s.done ? 'done' : ''}" style="--cols:${fields.length}">
+    return `<div class="set-row with-rpe ${s.done ? 'done' : ''}" style="--cols:${fields.length}">
       <span class="set-n">${j + 1}</span>
       ${fields.map(([f]) => `<input type="number" inputmode="decimal" step="any" min="0" data-input="set" data-i="${i}" data-j="${j}" data-f="${f}" value="${s[f] ?? ''}" placeholder="${ph[f] ?? ''}" aria-label="${f}">`).join('')}
+      ${rpeSelect(s.rpe, i, j)}
       <button class="check" data-action="toggle-set" data-i="${i}" data-j="${j}" aria-label="Mark set done">✓</button>
     </div>`;
   }).join('');
@@ -227,12 +249,14 @@ function renderExercise(ex, i) {
       ${t?.emom ? `<button class="btn small" data-action="timer" data-i="${i}" style="margin-top:8px">▶ EMOM ${t.emom} timer</button>` : ''}
       ${t?.emom ? '<div class="muted small">Log your heaviest working sets below.</div>' : ''}
       ${lastText ? `<div class="last small">${lastText}</div>` : ''}
-      <div class="set-row head" style="--cols:${fields.length}"><span>Set</span>${fields.map(([, l]) => `<span>${esc(l)}</span>`).join('')}<span></span></div>
+      ${max ? `<button class="link small" data-action="calc" data-id="${esc(ex.exerciseId)}">1RM ${max} ${wUnit()}${lm.tested ? '' : ' (est.)'} · % chart ›</button>` : ''}
+      <div class="set-row with-rpe head" style="--cols:${fields.length}"><span>Set</span>${fields.map(([, l]) => `<span>${esc(l)}</span>`).join('')}<span>Effort</span><span></span></div>
       ${rows}
       <div class="ex-actions">
         <button class="btn small" data-action="add-set" data-i="${i}">+ Set</button>
         ${ex.sets.length > 1 ? `<button class="btn small ghost" data-action="remove-set" data-i="${i}">− Set</button>` : ''}
       </div>
+      ${noteBox(ex, i, last?.note)}
     </section>`;
 }
 
@@ -329,10 +353,11 @@ function saveWorkout() {
     const out = {
       exerciseId: ex.exerciseId, name: ex.name, kind: ex.kind,
       sets: ex.sets
-        .filter((s) => s.done || FIELDS.some((f) => s[f] != null))
+        .filter((s) => s.done || VALUE_FIELDS.some((f) => s[f] != null))
         .map((s) => clean(Object.fromEntries(FIELDS.map((f) => [f, s[f]])))),
     };
     if (ex.kind === 'metcon') for (const k of META) if (ex[k] != null) out[k] = ex[k];
+    if (ex.note?.trim()) out.note = ex.note.trim();
     return out;
   }).filter((ex) => ex.sets.length);
   if (!exercises.length) {
@@ -397,6 +422,13 @@ export const actions = {
     }
     save(); rerender();
   },
+  rx: (el) => {
+    const s = state.active.exercises[el.dataset.i].sets[0];
+    const v = el.dataset.v === '1';
+    s.rx = s.rx === v ? null : v;
+    save(); rerender();
+  },
+  calc: (el) => openCalculator(el.dataset.id),
   'toggle-block': (el) => {
     const ex = state.active.exercises[el.dataset.i];
     ex.done = !ex.done;
@@ -407,7 +439,7 @@ export const actions = {
     const ex = state.active.exercises[i];
     if (ex.kind === 'metcon') {
       openTimer({
-        format: ex.format, minutes: ex.minutes, title: ex.format === 'For Time' ? ex.name.split(':')[0] : `${ex.format} ${ex.minutes}`,
+        format: ex.format, minutes: ex.minutes, title: metconTitle(ex),
         lines: ex.format === 'EMOM' ? [] : ex.lines, stations: ex.stations,
         onFinish: (secs) => {
           const s = state.active?.exercises[i]?.sets[0];
@@ -430,7 +462,16 @@ export const actions = {
   },
 };
 
+export const changes = {
+  rpe: (el) => {
+    const s = state.active.exercises[el.dataset.i].sets[el.dataset.j];
+    s.rpe = num(el.value);
+    save();
+  },
+};
+
 export const inputs = {
+  note: (el) => { state.active.exercises[el.dataset.i].note = el.value; save(); },
   name: (el) => { state.active.name = el.value; save(); },
   date: (el) => { if (el.value) { state.active.date = el.value; save(); } },
   set: (el) => {
