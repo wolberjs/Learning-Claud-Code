@@ -16,6 +16,9 @@ export const EQUIPMENT = [
   { id: 'treadmill', label: 'Treadmill' },
   { id: 'bike', label: 'Exercise bike' },
   { id: 'rower', label: 'Rowing machine' },
+  { id: 'skierg', label: 'SkiErg' },
+  { id: 'sled', label: 'Sled (push/pull)' },
+  { id: 'sandbag', label: 'Sandbag' },
   { id: 'jumprope', label: 'Jump rope' },
 ];
 
@@ -212,27 +215,27 @@ export function liftAlternatives(focus, equipment) {
 // type: mono (cardio), gym (bodyweight), wl (loaded). load = [men, women] in lb.
 const MV = (id, name, equip, reps, secs, type, extra = {}) => ({ id, name, equip, reps, secs, type, ...extra });
 const MOVES = [
-  MV('run', 'Run', [[]], 200, 0.3, 'mono', { unit: 'm', short: 'Run' }),
-  MV('treadmill-run', 'Treadmill Run', [['treadmill']], 200, 0.3, 'mono', { unit: 'm', short: 'Run' }),
-  MV('row', 'Row', [['rower']], 12, 4.5, 'mono', { unit: 'cal', fem: 10 }),
-  MV('bike', 'Bike', [['bike']], 12, 4, 'mono', { unit: 'cal', fem: 9 }),
-  MV('du', 'Double-Unders', [['jumprope']], 30, 1, 'mono', { note: 'or 2× singles' }),
-  MV('box-jump', 'Box Jumps', [['box']], 10, 3, 'gym', { box: true, family: 'jump' }),
-  MV('box-step', 'Alternating Box Step-Ups', [['box']], 16, 2.5, 'gym', { box: true, family: 'step', short: 'Step-Ups' }),
-  MV('bbjo', 'Burpee Box Jump-Overs', [['box']], 8, 6, 'gym', { box: true, family: 'burpee', short: 'BBJOs' }),
-  MV('db-box-step', 'DB Box Step-Overs', [['box', 'dumbbells']], 10, 4, 'wl', { box: true, family: 'step', load: [35, 25], perHand: true, short: 'DB Step-Overs' }),
-  MV('burpee', 'Burpees', [[]], 10, 4, 'gym', { family: 'burpee' }),
+  MV('run', 'Run', [[]], 200, 0.3, 'mono', { unit: 'm', short: 'Run', hx: true }),
+  MV('treadmill-run', 'Treadmill Run', [['treadmill']], 200, 0.3, 'mono', { unit: 'm', short: 'Run', hx: true }),
+  MV('row', 'Row', [['rower']], 12, 4.5, 'mono', { unit: 'cal', fem: 10, hx: true }),
+  MV('bike', 'Bike', [['bike']], 12, 4, 'mono', { unit: 'cal', fem: 9, hx: true }),
+  MV('du', 'Double-Unders', [['jumprope']], 30, 1, 'mono', { note: 'or 2× singles', hx: true }),
+  MV('box-jump', 'Box Jumps', [['box']], 10, 3, 'gym', { box: true, family: 'jump', hx: true }),
+  MV('box-step', 'Alternating Box Step-Ups', [['box']], 16, 2.5, 'gym', { box: true, family: 'step', short: 'Step-Ups', hx: true }),
+  MV('bbjo', 'Burpee Box Jump-Overs', [['box']], 8, 6, 'gym', { box: true, family: 'burpee', short: 'BBJOs', hx: true }),
+  MV('db-box-step', 'DB Box Step-Overs', [['box', 'dumbbells']], 10, 4, 'wl', { box: true, family: 'step', load: [35, 25], perHand: true, short: 'DB Step-Overs', hx: true }),
+  MV('burpee', 'Burpees', [[]], 10, 4, 'gym', { family: 'burpee', hx: true }),
   MV('air-squat', 'Air Squats', [[]], 20, 1.8, 'gym', { family: 'squat' }),
   MV('push-up', 'Push-Ups', [[]], 12, 2.2, 'gym'),
   MV('sit-up', 'Sit-Ups', [[]], 15, 2, 'gym'),
-  MV('lunge', 'Walking Lunge Steps', [[]], 20, 2, 'gym', { family: 'step', short: 'Lunges' }),
+  MV('lunge', 'Walking Lunge Steps', [[]], 20, 2, 'gym', { family: 'step', short: 'Lunges', hx: true }),
   MV('jj', 'Jumping Jacks', [[]], 40, 0.8, 'mono', { filler: true }),
   MV('pull-up', 'Pull-Ups', [['pullup']], 8, 2.5, 'gym'),
   MV('t2b', 'Toes-to-Bar', [['pullup']], 10, 2.5, 'gym'),
-  MV('kb-swing', 'Kettlebell Swings', [['kettlebell']], 15, 1.8, 'wl', { load: [53, 35], kb: true, short: 'KB Swings' }),
+  MV('kb-swing', 'Kettlebell Swings', [['kettlebell']], 15, 1.8, 'wl', { load: [53, 35], kb: true, short: 'KB Swings', hx: true }),
   MV('kb-goblet', 'KB Goblet Squats', [['kettlebell']], 12, 2.5, 'wl', { load: [53, 35], kb: true, family: 'squat', short: 'Goblet Squats' }),
   MV('db-snatch', 'Alternating DB Snatches', [['dumbbells']], 12, 2.5, 'wl', { load: [50, 35], short: 'DB Snatches' }),
-  MV('db-thruster', 'DB Thrusters', [['dumbbells']], 10, 3, 'wl', { load: [35, 25], perHand: true }),
+  MV('db-thruster', 'DB Thrusters', [['dumbbells']], 10, 3, 'wl', { load: [35, 25], perHand: true, hx: true }),
   MV('devil-press', 'Devil Press', [['dumbbells']], 6, 6, 'wl', { load: [35, 25], perHand: true }),
   MV('db-hpc', 'DB Hang Power Cleans', [['dumbbells']], 12, 2.5, 'wl', { load: [35, 25], perHand: true, short: 'DB Cleans' }),
   MV('thruster', 'Thrusters', [['barbell']], 10, 3, 'wl', { load: [95, 65] }),
@@ -240,7 +243,7 @@ const MOVES = [
   MV('deadlift', 'Deadlifts', [['barbell']], 10, 2.5, 'wl', { load: [155, 105] }),
   MV('push-press', 'Push Press', [['barbell']], 10, 2.5, 'wl', { load: [95, 65] }),
   MV('hps', 'Hang Power Snatches', [['barbell']], 8, 3.5, 'wl', { load: [75, 55], short: 'Hang Snatches' }),
-  MV('wall-ball', 'Wall Balls', [['medball']], 15, 2.5, 'wl', { load: [20, 14], ball: true }),
+  MV('wall-ball', 'Wall Balls', [['medball']], 15, 2.5, 'wl', { load: [20, 14], ball: true, hx: true }),
   MV('mb-slam', 'Med Ball Slams', [['medball']], 12, 2, 'wl', { load: [20, 14], ball: true, short: 'Ball Slams' }),
 ];
 
@@ -270,8 +273,10 @@ function moveText(mv, reps, units) {
 const hash = (str) => { let h = 5381; for (const c of str) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return h.toString(36); };
 
 // Pick a varied triplet: one cardio, one loaded, one bodyweight when possible.
-function pickMoves(have, used, count = 3) {
+function pickMoves(have, used, count = 3, prefer = false) {
   let avail = MOVES.filter((m) => isAvailable(m, have));
+  // HYROX bias: stick to running/rowing, wall balls, lunges, burpees, carries-style moves when there are enough
+  if (prefer) { const hx = avail.filter((m) => m.hx); if (new Set(hx.map((m) => m.type)).size >= Math.min(3, count)) avail = hx; }
   // Jumping jacks only when there's no other cardio option besides running
   if (avail.some((m) => m.type === 'mono' && !m.filler && m.id !== 'run')) avail = avail.filter((m) => !m.filler);
   const clash = (m) => chosen.some((c) => c === m || (m.family && c.family === m.family));
@@ -294,9 +299,9 @@ function pickMoves(have, used, count = 3) {
   return chosen.sort((a, b) => (a.type === 'mono' ? -1 : b.type === 'mono' ? 1 : 0));
 }
 
-export function buildMetcon({ format, minutes, equipment, units = 'lb', used = {} }) {
+export function buildMetcon({ format, minutes, equipment, units = 'lb', used = {}, prefer = false }) {
   const have = new Set(equipment);
-  const moves = pickMoves(have, used, format === 'EMOM' && minutes % 4 === 0 ? 4 : 3);
+  const moves = pickMoves(have, used, format === 'EMOM' && minutes % 4 === 0 ? 4 : 3, prefer);
   const names = moves.map((m) => m.short || m.name).join(' / ');
   let title, lines, mins = minutes, repsPerRound = 0, stations = null;
   if (format === 'AMRAP') {
@@ -327,7 +332,7 @@ export function buildMetcon({ format, minutes, equipment, units = 'lb', used = {
 const METCON_PREF = { strength: 15, muscle: 15, general: 20, fatloss: 22, endurance: 25 };
 const FORMATS = ['AMRAP', 'EMOM', 'For Time'];
 
-function liftItem(ex, focus, goal, strMin, experience) {
+export function liftItem(ex, focus, goal, strMin, experience) {
   if (FOCUS[focus].type === 'oly') {
     const m = clamp(Math.round(strMin), 8, 16);
     const reps = goal === 'strength' ? '1-2' : goal === 'fatloss' || goal === 'endurance' ? '3' : '2';
@@ -387,7 +392,7 @@ export function generatePlan(profile) {
   for (let i = 0; i < days; i++) {
     const focus = FOCUS_ORDER[i % FOCUS_ORDER.length];
     const lift = liftAlternatives(focus, [...have])[0] || BY_ID['bw-squat'];
-    const metcon = buildMetcon({ format: FORMATS[i % FORMATS.length], minutes: met, equipment: [...have], units, used });
+    const metcon = buildMetcon({ format: FORMATS[i % FORMATS.length], minutes: met, equipment: [...have], units, used, prefer: !!profile.hyroxBias });
     const items = [warmupItem(warm, lift, metcon, have), liftItem(lift, focus, goal, str, profile.experience), metcon];
     if (leftover >= 8) {
       const usedIds = new Set([lift.id]);
@@ -411,7 +416,7 @@ export function generatePlan(profile) {
   };
 }
 
-const SCHEDULE = {
+export const SCHEDULE = {
   1: ['Mon'], 2: ['Mon', 'Thu'], 3: ['Mon', 'Wed', 'Fri'], 4: ['Mon', 'Tue', 'Thu', 'Fri'],
   5: ['Mon', 'Tue', 'Wed', 'Fri', 'Sat'], 6: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
 };

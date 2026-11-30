@@ -7,6 +7,7 @@ import { exInfo, exName, wUnit, dUnit, lastPerformance, sortedWorkouts, setsSumm
 import { weekStatus, savings } from './alcohol.js';
 import { longestWeekStreak } from '../milestones.js';
 import { confetti } from '../fx.js';
+import { buildPlan, planKey, raceInfo, racePrepOn, PHASES } from '../hyrox.js';
 import { esc, uid, todayStr, num, fmtDate, fmtSecs, weekStart, fmtDuration, addDays, parseDate, daysBetween } from '../util.js';
 import { render as rerender, openModal, closeModal, toast, startRest, go } from '../app.js';
 
@@ -82,7 +83,21 @@ export function editWorkout(w) {
 // ---------- Rendering ----------
 
 export function render() {
+  if (!state.active) refreshRacePlan();
   return state.active ? renderActive() : renderIdle();
+}
+
+// During race prep the plan is rebuilt each week (and when race prep is switched on/off)
+function refreshRacePlan() {
+  if (!state.plan) return;
+  const want = planKey(state);
+  if ((state.plan.raceKey ?? null) === want) return;
+  const before = state.plan.race?.phase;
+  state.plan = buildPlan(state);
+  state.planCursor = 0;
+  save();
+  const r = state.plan.race;
+  if (r) setTimeout(() => toast(r.phase !== before ? `${PHASES[r.phase].icon} ${PHASES[r.phase].label} phase: plan updated for ${r.name}` : `📅 New week: ${r.weeks} week${r.weeks === 1 ? '' : 's'} to ${r.name}`), 300);
 }
 
 export const title = () => (state.active ? (state.active.editingId ? 'Edit workout' : 'Workout') : "Let's train");
@@ -299,6 +314,8 @@ function countdownCard() {
   } else {
     big = 'Done! 🎉'; sub = `${-days} day${days === -1 ? '' : 's'} ago. Log your result as a workout.`;
   }
+  const r = racePrepOn(state) ? raceInfo(ev) : null;
+  if (r && days > 0) sub = `${PHASES[r.phase].icon} ${PHASES[r.phase].label} phase · ${sub}`;
   return `
     <button class="card countdown" data-action="edit-event">
       <div class="cd-left">
@@ -334,7 +351,9 @@ const EFFORT_COLORS = { 5: '#22C55E', 6: '#84CC16', 7: '#EAB308', 8: '#F59E0B', 
 function moveItem(line, k) {
   if (k === 0 && /:$/.test(line)) return `<li class="intro">${esc(line)}</li>`;
   if (/^Scaled:/.test(line)) return `<li class="scaled">${esc(line)}</li>`;
-  let m = line.match(/^Min (\d+): (.*)$/);
+  let m = line.match(/^R(\d+): (.*)$/);
+  if (m) return `<li><span class="n">R${m[1]}</span>${esc(m[2])}</li>`;
+  m = line.match(/^Min (\d+): (.*)$/);
   if (m) return `<li><span class="n">M${m[1]}</span>${esc(m[2])}</li>`;
   m = line.match(/^([\d][\d,./]*(?: cal| m)?) (.*)$/);
   if (m) return `<li><span class="n">${esc(m[1])}</span>${esc(m[2])}</li>`;

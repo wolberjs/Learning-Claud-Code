@@ -1,9 +1,9 @@
 // Offline support: cache the app shell, serve from cache, refresh in the background.
 // Bump VERSION whenever you change app files so phones pick up the update.
-const VERSION = 'fitlog-v10';
+const VERSION = 'fitlog-v11';
 const FILES = [
   './', './index.html', './styles.css', './manifest.webmanifest',
-  './js/app.js', './js/store.js', './js/util.js', './js/data.js', './js/charts.js', './js/calendar.js', './js/workouts.js', './js/timer.js', './js/benchmarks.js', './js/milestones.js', './js/insights.js', './js/fx.js',
+  './js/app.js', './js/store.js', './js/util.js', './js/data.js', './js/charts.js', './js/calendar.js', './js/workouts.js', './js/timer.js', './js/benchmarks.js', './js/milestones.js', './js/insights.js', './js/fx.js', './js/hyrox.js',
   './js/views/train.js', './js/views/plan.js', './js/views/history.js', './js/views/progress.js', './js/views/alcohol.js', './js/views/settings.js', './js/views/benchmarks.js',
   './icons/icon.svg', './fonts/plus-jakarta-sans.woff2', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
 ];

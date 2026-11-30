@@ -1,5 +1,7 @@
 import { state, save } from '../store.js';
-import { EQUIPMENT, GOALS, generatePlan, alternativesFor, liftAlternatives, buildMetcon, sessionMinutes } from '../data.js';
+import { EQUIPMENT, GOALS, alternativesFor, liftAlternatives, buildMetcon, sessionMinutes } from '../data.js';
+import { buildPlan, racePrepOn, raceInfo, phaseTimeline, PHASES } from '../hyrox.js';
+import { fmtDate } from '../util.js';
 import { exName } from '../workouts.js';
 import { esc } from '../util.js';
 import { render as rerender, toast, go } from '../app.js';
@@ -36,8 +38,27 @@ export function render() {
       </div>
       <button class="btn primary block" data-action="generate">${p ? 'Rebuild my plan' : 'Build my plan'}</button>
     </section>
-    ${p ? renderSummary(p) : ''}
-    ${state.settings.event ? '' : '<p class="center"><button class="link" data-action="add-event">🏁 Add a race countdown to Train</button></p>'}`;
+    ${raceCard()}
+    ${p ? renderSummary(p) : ''}`;
+}
+
+function raceCard() {
+  const ev = state.settings.event;
+  if (!ev?.date) return '<p class="center"><button class="link" data-action="add-event">🏁 Add a race countdown to Train</button></p>';
+  const on = racePrepOn(state);
+  const r = raceInfo(ev);
+  const range = (t) => `${t.from ? fmtDate(t.from) : 'Now'} – ${fmtDate(t.to)}`;
+  return `
+    <section class="card">
+      <h3>🏁 Race prep</h3>
+      <label class="switch-row"><span><b>Shape my plan for ${esc(ev.name)}</b><br><span class="muted small">${esc(fmtDate(ev.date, { month: 'short', day: 'numeric', year: 'numeric' }))}${r ? ` · ${r.days} days to go` : ''}</span></span>
+        <input type="checkbox" class="switch" data-change="racePrep" ${on ? 'checked' : ''}></label>
+      ${on && r ? `
+        <ol class="phase-list">
+          ${phaseTimeline(ev.date).map((t) => `<li class="${t.phase === r.phase ? 'now' : ''}"><span>${PHASES[t.phase].icon}</span><div><b>${PHASES[t.phase].label}</b>${t.phase === r.phase ? ' <span class="pill pill-good">Now</span>' : ''}<div class="muted small">${esc(range(t))}</div></div></li>`).join('')}
+        </ol>
+        <p class="muted small">${esc(PHASES[r.phase].desc)} The plan updates itself each week. Stations use the equipment you've ticked above, with the closest substitute for anything you don't have.</p>` : ''}
+    </section>`;
 }
 
 function renderSummary(p) {
@@ -48,6 +69,7 @@ function renderSummary(p) {
       <h2>${esc(goal)}</h2>
       <p class="muted small">${p.days} days/week · ${p.minutes} min sessions · built ${new Date(p.createdAt).toLocaleDateString()}</p>
       <p class="note">${esc(p.note)}</p>
+      ${p.subs?.length ? `<div class="field-label">Station substitutes for your equipment</div><ul class="plain detail small">${p.subs.map((x) => `<li><b>${esc(x.name)}</b> → ${esc(x.line.replace(/^\d[\d,.×]* ?(m |cal )?/, '').replace(/ \((?:sled push |sled pull |SkiErg |row |wall ball )?sub[^)]*\)/, ''))}</li>`).join('')}</ul>` : ''}
       <p class="muted small">Your week's workouts are on the Train tab. Change anything above and tap “Rebuild my plan” to update them.</p>
     </section>`;
 }
@@ -58,7 +80,7 @@ export function renderSession(s, i) {
 }
 export { sessionMinutes };
 
-const BLOCK_LABEL = { warmup: 'Warm-up', strength: 'Strength', metcon: 'Metcon', accessory: 'Accessory', cooldown: 'Cool-down' };
+const BLOCK_LABEL = { warmup: 'Warm-up', strength: 'Strength', metcon: 'Metcon', accessory: 'Accessory', cooldown: 'Cool-down', cardio: 'Cardio' };
 const swapBtn = (i, j, label) => `<button class="icon-btn" data-action="swap" data-i="${i}" data-j="${j}" aria-label="${label}" title="${label}">⟳</button>`;
 
 function renderItem(it, i, j) {
@@ -67,7 +89,7 @@ function renderItem(it, i, j) {
     return `<li><div>${eyebrow}<div class="muted small">${it.lines.map(esc).join('<br>')}</div></div></li>`;
   }
   if (it.kind === 'metcon') {
-    return `<li><div>${eyebrow}<strong>${esc(it.name.split(':')[0])}</strong><ul class="wod small">${it.lines.slice(1).map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>${swapBtn(i, j, 'New metcon')}</li>`;
+    return `<li><div>${eyebrow}<strong>${esc(it.name.split(':')[0])}</strong><ul class="wod small">${it.lines.slice(1).map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>${it.exerciseId?.startsWith('hx-') ? '' : swapBtn(i, j, 'New metcon')}</li>`;
   }
   const detail = it.kind === 'cardio' ? `${it.minutes} min` : it.scheme || `${it.sets} sets × ${it.reps}${it.kind === 'timed' ? '' : ' reps'} · rest ${it.rest}s`;
   return `<li><div>${eyebrow}<strong>${esc(exName(it.exerciseId))}</strong><div class="muted small">${esc(detail)}</div></div>${swapBtn(i, j, 'Swap exercise')}</li>`;
@@ -102,7 +124,7 @@ export const actions = {
   'add-event': () => openEventEditor(),
   generate: () => {
     if (state.plan && !confirm('Replace your current plan with a new one? Your logged workouts are kept.')) return;
-    state.plan = generatePlan({ ...state.profile, units: state.settings.units });
+    state.plan = buildPlan(state);
     state.planCursor = 0;
     save();
     toast('Plan ready');
@@ -111,6 +133,12 @@ export const actions = {
 };
 
 export const changes = {
+  racePrep: (el) => {
+    state.profile.racePrep = el.checked;
+    if (state.plan) { state.plan = buildPlan(state); state.planCursor = 0; }
+    save(); rerender();
+    toast(el.checked ? 'Plan now builds toward your race' : 'Back to your regular plan');
+  },
   profile: (el) => {
     const v = el.value;
     state.profile[el.dataset.k] = ['days', 'minutes'].includes(el.dataset.k) ? Number(v) : v;

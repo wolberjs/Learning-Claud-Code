@@ -6,6 +6,13 @@ A private, offline-capable web app you install on your phone's home screen. Ther
 
 - **Train**: shows today's full plan workout with a Start button, plus the rest of the week's sessions (tap to preview or start one instead). Tap **Edit plan** to change your goals, days, time or equipment. While training, log with weight × reps, timed holds (seconds) or cardio (minutes + distance). Each set is pre-filled from your last session. Tap ✓ to accept a set, and a rest timer starts automatically.
 - **Plan** (Train → Edit plan): builds a weekly CrossFit-style plan from your goal, days per week, time per session (30–90 min), experience and equipment. Every session is **warm-up → strength or Olympic lift → a 15–25 minute metcon** (AMRAP, EMOM or For Time), plus accessory work and a cool-down when you have extra time. The main lift rotates through squat, clean, press, deadlift, snatch and pull. Tap ⟳ to swap the lift or get a new metcon.
+- **HYROX race prep** (Train → Edit plan → Race prep): when your race countdown is a HYROX, the plan moves through phases automatically and refreshes each week:
+  - **Base** (13+ weeks out): CrossFit sessions with HYROX-style metcons, plus one compromised-running session (500 m runs into short stations).
+  - **Build** (7–12 weeks): about half the week is HYROX work: 800 m run intervals into stations, and station strength (squat/deadlift/pull plus a station EMOM).
+  - **Peak** (3–6 weeks): HYROX half simulations (1 km run → full-volume station ×4) or a full 8-station simulation for sessions of 75+ min, 1 km intervals, and strength maintenance.
+  - **Taper** and **race week**: race-pace openers, light strength, easy aerobic work and a shakeout the day before.
+
+  Every station is written for the equipment you've ticked, with the closest substitute for anything missing: SkiErg → row / band ski pulls / KB swings, sled push → heavy DB box step-ups, sled pull → rows, row → bike / jump rope, sandbag → DB or KB lunges, wall balls → DB thrusters. Tick SkiErg, Sled or Sandbag if you have access to them.
 - **Workout timer**: AMRAP countdown, EMOM minute rounds (shows which station you're on) and For Time count-up with a cap. It has a 10-second get-ready countdown and beeps, and it keeps your screen awake. "Finished — log my time" records your score automatically.
 - **Metcon scores**: log rounds + reps (AMRAP), time (For Time) or rounds completed (EMOM). Use **Repeat** in History to retest a metcon and chart your improvement on the Progress tab.
 - **Benchmark WODs** (Train → 🏆 Benchmark WODs): 14 classic CrossFit tests (Fran, Grace, Helen, Cindy, Murph and more) with Rx and scaled versions. Your best Rx and best Scaled scores are tracked separately.
