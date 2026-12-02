@@ -585,3 +585,38 @@ body.area-workout .ex-card .last, body.area-workout .ex-card .link { color: var(
 .phase-list li { display: flex; gap: 12px; align-items: center; padding: 9px 10px; border-radius: 14px; }
 .phase-list li > span { width: 34px; height: 34px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; flex: none; }
 .phase-list li.now { background: var(--accent-soft); }
+
+/* Swipeable week strip */
+.strip-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 8px; }
+.strip-head strong { font-size: 1rem; }
+.strip-head .link { margin: 0; }
+.strip-dots { display: flex; gap: 5px; }
+.strip-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--border); transition: all .2s; }
+.strip-dots i.on { width: 16px; border-radius: 9px; background: var(--accent); }
+.strip {
+  display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+  margin: 0 -16px 14px; padding: 2px 0 10px; overscroll-behavior-x: contain;
+}
+.strip::-webkit-scrollbar { display: none; }
+.strip-page { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; padding: 0 16px; }
+.wday { border: 0; font: inherit; color: var(--text); cursor: pointer; transition: transform .12s ease; }
+.wday:active { transform: scale(.94); }
+.wday.today:not(.sel) { background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 2px var(--accent), var(--shadow); }
+.wday.today:not(.sel) b { color: var(--accent); }
+.wday.sel { background: var(--ink); color: var(--ink-text); }
+.wday.sel b { color: var(--faint); }
+.wday.out { opacity: .35; cursor: default; }
+.wday .dots .p { background: transparent; box-shadow: inset 0 0 0 1.5px var(--blue); }
+.wday .dots .miss { background: transparent; box-shadow: inset 0 0 0 1.5px var(--faint); }
+.wday.sel .dots .p { box-shadow: inset 0 0 0 1.5px #93C5FD; }
+
+/* Day view */
+.hero.is-missed { background: linear-gradient(135deg, #475569, #64748B); box-shadow: var(--shadow); }
+.hero.is-done { opacity: .75; }
+.done-card { box-shadow: inset 0 0 0 2px var(--mint), var(--shadow); }
+.done-card .eyebrow { color: var(--mint); }
+.done-card h3 { margin: 4px 0 6px; }
+.rest-card h2 { margin-top: 4px; }
+.next-up { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface-2); border-radius: 16px; padding: 12px 14px; margin-top: 12px; }
+.race-day { cursor: default; }
+.next-up .btn { white-space: nowrap; flex: none; }

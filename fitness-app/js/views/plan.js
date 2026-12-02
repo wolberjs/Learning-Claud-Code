@@ -1,6 +1,7 @@
 import { state, save } from '../store.js';
 import { EQUIPMENT, GOALS, alternativesFor, liftAlternatives, buildMetcon, sessionMinutes } from '../data.js';
 import { buildPlan, racePrepOn, raceInfo, phaseTimeline, PHASES } from '../hyrox.js';
+import { weekPlan, resetFuture } from '../schedule.js';
 import { fmtDate } from '../util.js';
 import { exName } from '../workouts.js';
 import { esc } from '../util.js';
@@ -75,13 +76,15 @@ function renderSummary(p) {
 }
 
 // Full list of a plan session's blocks, used on the Train tab.
-export function renderSession(s, i) {
+export function renderSession(s, i, ws = null) {
+  curWs = ws;
   return `${s.note ? `<p class="muted small">${esc(s.note)}</p>` : ''}<ol class="plan-list">${s.items.map((it, j) => renderItem(it, i, j)).join('')}</ol>`;
 }
 export { sessionMinutes };
 
 const BLOCK_LABEL = { warmup: 'Warm-up', strength: 'Strength', metcon: 'Metcon', accessory: 'Accessory', cooldown: 'Cool-down', cardio: 'Cardio' };
-const swapBtn = (i, j, label) => `<button class="icon-btn" data-action="swap" data-i="${i}" data-j="${j}" aria-label="${label}" title="${label}">⟳</button>`;
+let curWs = null; // week being rendered, so swap buttons know which week to change
+const swapBtn = (i, j, label) => `<button class="icon-btn" data-action="swap" data-w="${curWs || ''}" data-i="${i}" data-j="${j}" aria-label="${label}" title="${label}">⟳</button>`;
 
 function renderItem(it, i, j) {
   const eyebrow = it.block ? `<div class="eyebrow">${BLOCK_LABEL[it.block] || ''}${it.minutes ? ` · ${it.minutes} min` : ''}</div>` : '';
@@ -96,7 +99,8 @@ function renderItem(it, i, j) {
 }
 
 export function swapItem(el) {
-  const s = state.plan.sessions[el.dataset.i];
+  const week = el.dataset.w ? weekPlan(el.dataset.w) : null;
+  const s = (week ? week.sessions : state.plan.sessions)[el.dataset.i];
   const it = s.items[el.dataset.j];
   if (it.kind === 'metcon') {
     s.items[el.dataset.j] = buildMetcon({ format: it.format, minutes: it.minutes, equipment: state.plan.equipment, units: state.plan.units || state.settings.units });
@@ -124,8 +128,8 @@ export const actions = {
   'add-event': () => openEventEditor(),
   generate: () => {
     if (state.plan && !confirm('Replace your current plan with a new one? Your logged workouts are kept.')) return;
-    state.plan = buildPlan(state);
-    state.planCursor = 0;
+    state.plan = { ...buildPlan(state), rev: (state.plan?.rev || 0) + 1 };
+    resetFuture();
     save();
     toast('Plan ready');
     go('train');
@@ -135,7 +139,7 @@ export const actions = {
 export const changes = {
   racePrep: (el) => {
     state.profile.racePrep = el.checked;
-    if (state.plan) { state.plan = buildPlan(state); state.planCursor = 0; }
+    if (state.plan) { state.plan = { ...buildPlan(state), rev: (state.plan.rev || 0) + 1 }; resetFuture(); }
     save(); rerender();
     toast(el.checked ? 'Plan now builds toward your race' : 'Back to your regular plan');
   },
