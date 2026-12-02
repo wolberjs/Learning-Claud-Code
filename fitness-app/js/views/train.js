@@ -8,11 +8,14 @@ import { weekStatus, savings } from './alcohol.js';
 import { longestWeekStreak } from '../milestones.js';
 import { confetti } from '../fx.js';
 import { buildPlan, planKey, raceInfo, racePrepOn, PHASES } from '../hyrox.js';
+import { weekPlan, sessionsOn, workoutsOn, nextSession, isDone, HORIZON, PAST_WEEKS } from '../schedule.js';
 import { esc, uid, todayStr, num, fmtDate, fmtSecs, weekStart, fmtDuration, addDays, parseDate, daysBetween } from '../util.js';
 import { render as rerender, openModal, closeModal, toast, startRest, go } from '../app.js';
 
 let clock = null;
 let justDone = null; // 'i-j' of the set just checked, for the pop animation
+let selected = null; // date shown on the Train page (defaults to today)
+let stripPage = null; // which week page of the strip is showing
 const lastCache = new Map(); // exercise uid -> last logged performance
 
 // ---------- Starting workouts (also used by History "Repeat" / "Edit") ----------
@@ -32,10 +35,10 @@ function activeExercise(exerciseId, target) {
   return { uid: uid(), exerciseId, name: info?.name || 'Exercise', kind, target: target || null, sets: Array.from({ length: count }, newSet) };
 }
 
-export function startWorkout({ name = 'Workout', date = todayStr(), planSession = null, items = [] } = {}) {
+export function startWorkout({ name = 'Workout', date = todayStr(), planSession = null, planDate = null, items = [] } = {}) {
   if (state.active && !confirm('You have a workout in progress. Replace it?')) return false;
   state.active = {
-    id: uid(), name, date, startedAt: Date.now(), planSession, editingId: null,
+    id: uid(), name, date, startedAt: Date.now(), planSession, planDate, editingId: null,
     exercises: items.map(fromItem),
   };
   save();
@@ -60,9 +63,12 @@ function fromItem(it) {
   return activeExercise(it.exerciseId, target);
 }
 
-export function startPlanSession(i) {
-  const s = state.plan?.sessions[i];
-  if (s) startWorkout({ name: s.name, planSession: i, items: s.items });
+// Start the planned session for a date. Past (missed) sessions are logged on their own date; future ones today.
+export function startPlanned(date, idx) {
+  const s = sessionsOn(date).find((x) => String(x.idx) === String(idx));
+  if (!s) return;
+  const today = todayStr();
+  startWorkout({ name: s.name.replace(/^Day \d+: /, ''), date: date < today ? date : today, planDate: date, items: s.items });
 }
 
 export function repeatWorkout(w) {
@@ -72,7 +78,7 @@ export function repeatWorkout(w) {
 export function editWorkout(w) {
   if (state.active && !confirm('You have a workout in progress. Replace it?')) return;
   state.active = {
-    id: uid(), name: w.name, date: w.date, startedAt: w.startedAt || Date.now(), planSession: w.planSession ?? null,
+    id: uid(), name: w.name, date: w.date, startedAt: w.startedAt || Date.now(), planSession: w.planSession ?? null, planDate: w.planDate ?? null,
     editingId: w.id, durationMin: w.durationMin, notes: w.notes || '',
     exercises: w.exercises.map((e) => ({ ...e, uid: uid(), target: null, sets: e.sets.map((s) => ({ ...newSet(), ...s, done: true })) })),
   };
@@ -93,8 +99,7 @@ function refreshRacePlan() {
   const want = planKey(state);
   if ((state.plan.raceKey ?? null) === want) return;
   const before = state.plan.race?.phase;
-  state.plan = buildPlan(state);
-  state.planCursor = 0;
+  state.plan = { ...buildPlan(state), rev: state.plan.rev || 0 };
   save();
   const r = state.plan.race;
   if (r) setTimeout(() => toast(r.phase !== before ? `${PHASES[r.phase].icon} ${PHASES[r.phase].label} phase: plan updated for ${r.name}` : `📅 New week: ${r.weeks} week${r.weeks === 1 ? '' : 's'} to ${r.name}`), 300);
@@ -102,6 +107,13 @@ function refreshRacePlan() {
 
 export const title = () => (state.active ? (state.active.editingId ? 'Edit workout' : 'Workout') : "Let's train");
 export const subtitle = () => (state.active ? 'In progress' : parseDate(todayStr()).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }));
+
+const dayName = (d) => {
+  const t = todayStr();
+  const rel = d === t ? 'Today' : d === addDays(t, 1) ? 'Tomorrow' : d === addDays(t, -1) ? 'Yesterday' : '';
+  const label = parseDate(d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  return rel ? `${rel} · ${label}` : label;
+};
 
 const BLOCK_ICON = { warmup: '🔥', strength: '🏋️', metcon: '⚡', accessory: '💪', cooldown: '🧘' };
 function blockLine(it) {
@@ -149,42 +161,118 @@ function latestPR() {
   return latest;
 }
 
+// ---------- Swipeable week strip ----------
+
+function renderStrip(today, ws) {
+  const first = addDays(ws, -7 * PAST_WEEKS);
+  const last = weekStart(addDays(today, HORIZON));
+  const pages = [];
+  for (let w = first; w <= last; w = addDays(w, 7)) pages.push(w);
+  if (stripPage == null) stripPage = PAST_WEEKS;
+  const log = state.alcohol.log;
+  const html = pages.map((pw) => `<div class="strip-page" data-week="${pw}">${Array.from({ length: 7 }, (_, k) => {
+    const d = addDays(pw, k);
+    const out = d > addDays(today, HORIZON);
+    const planned = !out && state.plan ? sessionsOn(d) : [];
+    const trained = workoutsOn(d).length > 0;
+    const open = planned.filter((x) => !isDone(x));
+    const a = log[d];
+    const race = state.settings.event?.date === d;
+    const dots = `${trained ? '<i class="w"></i>' : ''}${open.length ? `<i class="${d < today ? 'miss' : 'p'}"></i>` : ''}${a ? `<i class="${a.drinks ? 'x' : 'a'}"></i>` : ''}`;
+    return `<button class="wday ${d === today ? 'today' : ''} ${d === selected ? 'sel' : ''} ${out ? 'out' : ''}" ${out ? 'disabled' : `data-action="select-day" data-date="${d}"`}>
+      <b>${'SMTWTFS'[k]}</b><span>${race ? '🏁' : Number(d.slice(8))}</span><div class="dots">${dots}</div></button>`;
+  }).join('')}</div>`).join('');
+  return `
+    <div class="strip-head">
+      <strong id="strip-month">${monthOf(pages[stripPage] || ws)}</strong>
+      <div class="strip-dots">${pages.map((_, i) => `<i class="${i === stripPage ? 'on' : ''}"></i>`).join('')}</div>
+      ${selected !== today ? '<button class="link small" data-action="select-day" data-date="' + today + '">Today</button>' : '<span class="muted small">Swipe for more</span>'}
+    </div>
+    <div class="strip" id="strip">${html}</div>`;
+}
+
+const monthOf = (pw) => parseDate(addDays(pw, 3)).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+
+// ---------- Day view ----------
+
+function doneCard(w) {
+  return `
+    <section class="card done-card">
+      <div class="row-between"><div class="eyebrow">✓ Completed</div><span class="pill pill-good">${fmtDuration(w.durationMin)}</span></div>
+      <h3>${esc(w.name)}</h3>
+      <ul class="plain small">${w.exercises.map((e) => `<li><span>${esc(e.name.split(': ')[0])}</span><span class="muted">${esc(setsSummary(e))}</span></li>`).join('')}</ul>
+      <a class="link small" href="#/history">See it in History →</a>
+    </section>`;
+}
+
+function sessionCard(s, date, today) {
+  const done = isDone(s);
+  let btn = '';
+  if (!done) {
+    if (date === today) btn = `<button class="btn white block" data-action="start-plan" data-date="${date}" data-i="${s.idx}">▶ Start workout</button>`;
+    else if (date > today) btn = `<button class="btn white block" data-action="start-plan" data-date="${date}" data-i="${s.idx}">▶ Do it today instead</button>`;
+    else btn = `<button class="btn white block" data-action="start-plan" data-date="${date}" data-i="${s.idx}">✎ Log it for ${esc(parseDate(date).toLocaleDateString(undefined, { weekday: 'short' }))}</button>`;
+  }
+  const state_ = done ? '✓ Done' : date < today ? 'Missed' : date === today ? 'Today' : 'Planned';
+  return `
+    <section class="card hero ${done ? 'is-done' : ''} ${!done && date < today ? 'is-missed' : ''}">
+      <div class="row-between"><div class="eyebrow">${esc(dayName(date))} · ~${sessionMinutes(s)} min</div><span class="pill">${state_}</span></div>
+      <h2>${esc(s.name.replace(/^Day \d+: /, ''))}</h2>
+      <div class="blocks">${s.items.map((it) => { const [ic, t, em] = blockLine(it); return `<div class="blk"><span class="ic">${ic}</span><span class="t">${esc(t)}</span><em>${esc(em)}</em></div>`; }).join('')}</div>
+      ${btn}
+      ${date >= today && !done ? `<details class="more"><summary>Details & swaps ▾</summary>${renderSession(s, s.idx, weekStart(date))}</details>` : ''}
+    </section>`;
+}
+
+function renderDay(date, today) {
+  const planned = sessionsOn(date);
+  const logged = workoutsOn(date);
+  const ev = state.settings.event;
+  let out = '';
+  if (ev?.date === date) {
+    out += `
+      <section class="card countdown race-day">
+        <div class="cd-left"><div class="eyebrow">🏁 ${esc(ev.name || 'Race')} · ${esc(dayName(date))}</div>
+        <div class="cd-big">Race day!</div><div class="cd-sub">${date > today ? `${daysBetween(today, date)} day${daysBetween(today, date) === 1 ? '' : 's'} to go. Rest up the day before and trust your training.` : date === today ? 'You did the work. Go get it. 💪' : 'Log your result as a workout.'}</div></div>
+      </section>`;
+  }
+  out += logged.map(doneCard).join('');
+  for (const s of planned) {
+    if (!isDone(s)) { out += sessionCard(s, date, today); continue; }
+    // Done on another day (e.g. "do it today instead"): say so, since nothing was logged on this date
+    const w = state.workouts.find((x) => x.planDate === s.date);
+    if (!logged.length && w) out += `<section class="card rest-card"><div class="eyebrow">${esc(dayName(date))}</div><h2>✓ Done early</h2><p class="muted">You did <b>${esc(s.name.replace(/^Day \d+: /, ''))}</b> ${w.date === todayStr() ? 'today' : `on ${esc(parseDate(w.date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }))}`}.</p></section>`;
+  }
+  if (!planned.length && !logged.length && ev?.date !== date) {
+    const next = nextSession(addDays(date, 1));
+    out += `
+      <section class="card rest-card">
+        <div class="eyebrow">${esc(dayName(date))}</div>
+        <h2>${date < today ? 'Nothing logged' : 'Rest day 😴'}</h2>
+        <p class="muted">${date < today ? 'No workout was planned or logged on this day.' : 'Recovery is part of the plan: sleep well, walk, stretch.'}</p>
+        ${next ? `<div class="next-up"><div><div class="eyebrow">Next up · ${esc(dayName(next.date))}</div><strong>${esc(next.name.replace(/^Day \d+: /, ''))}</strong></div>
+          ${date === today ? `<button class="btn small primary" data-action="start-plan" data-date="${next.date}" data-i="${next.idx}">Do it today</button>` : `<button class="btn small" data-action="select-day" data-date="${next.date}">View</button>`}</div>` : ''}
+        ${date < today ? `<button class="btn block" data-action="log-on" data-date="${date}">＋ Log a workout for this day</button>` : ''}
+      </section>`;
+  }
+  return out;
+}
+
 function renderIdle() {
   const p = state.plan;
   const today = todayStr();
   const ws = weekStart(today);
   const log = state.alcohol.log;
 
-  // Week strip: blue dot = workout, green = alcohol-free, amber = drinks
-  const strip = Array.from({ length: 7 }, (_, k) => {
-    const d = addDays(ws, k);
-    const trained = state.workouts.some((w) => w.date === d);
-    const a = log[d];
-    return `<div class="wday ${d === today ? 'today' : ''}"><b>${'SMTWTFS'[k]}</b><span>${Number(d.slice(8))}</span><div class="dots">${trained ? '<i class="w"></i>' : ''}${a ? `<i class="${a.drinks ? 'x' : 'a'}"></i>` : ''}</div></div>`;
-  }).join('');
-
-  let hero;
-  if (p?.sessions.length) {
-    const i = (state.planCursor || 0) % p.sessions.length;
-    const s = p.sessions[i];
-    hero = `
-      ${p.style !== 'crossfit' ? '<p class="warn small card">Your plan uses the old format. Tap <b>Edit plan</b> and then “Rebuild my plan” to get CrossFit-style workouts.</p>' : ''}
-      <section class="card hero">
-        <div class="eyebrow">${s.day ? `${esc(s.day)} · ` : ''}~${sessionMinutes(s)} min</div>
-        <h2>${esc(s.name.replace(/^Day \d+: /, ''))}</h2>
-        <div class="blocks">${s.items.map((it) => { const [ic, t, em] = blockLine(it); return `<div class="blk"><span class="ic">${ic}</span><span class="t">${esc(t)}</span><em>${esc(em)}</em></div>`; }).join('')}</div>
-        <button class="btn white block" data-action="start-plan" data-i="${i}">▶ Start workout</button>
-        <details class="more"><summary>Details & swaps ▾</summary>${renderSession(s, i)}</details>
-      </section>`;
-  } else {
-    hero = `
+  if (!selected || selected > addDays(today, HORIZON) || selected < addDays(ws, -7 * PAST_WEEKS)) selected = today;
+  const strip = renderStrip(today, ws);
+  const hero = p ? renderDay(selected, today) : `
       <section class="card hero">
         <div class="eyebrow">Get started</div>
         <h2>Build your plan</h2>
-        <p class="muted">Tell the app your goal, time and equipment, and it builds CrossFit-style workouts for your week.</p>
+        <p class="muted">Tell the app your goal, time and equipment, and it builds CrossFit-style workouts for the next two weeks.</p>
         <a class="btn white block" href="#/plan">Create my plan</a>
-      </section>`;
-  }
+      </section>${workoutsOn(selected).map(doneCard).join('')}`;
 
   // Rings: workouts this week, alcohol-free days, savings goal
   const target = p?.days || 3;
@@ -205,7 +293,8 @@ function renderIdle() {
   const pr = latestPR();
 
   return `
-    <div class="weekstrip">${strip}</div>
+    ${strip}
+    ${p && p.style !== 'crossfit' ? '<p class="warn small card">Your plan uses the old format. Tap <b>Edit plan</b> and then “Rebuild my plan” to get CrossFit-style workouts.</p>' : ''}
     ${hero}
     ${countdownCard()}
     <div class="bento">
@@ -225,16 +314,7 @@ function renderIdle() {
       <a class="tile" href="#/plan"><div class="tile-icon" style="background:var(--blue-soft)">⚙️</div><div class="lbl" style="margin-top:10px">Edit plan</div><div class="sub">Goals & equipment</div></a>
       <button class="tile wide" data-action="start-empty"><div class="tile-icon" style="background:var(--surface-2)">＋</div><div><div class="lbl" style="color:var(--text);font-size:.95rem">Empty workout</div><div class="sub">Log anything, like your gym's WOD</div></div></button>
     </div>
-    ${p?.sessions.length > 1 ? `
-      <section class="card">
-        <h3>Rest of this week</h3>
-        ${p.sessions.map((s2, j) => [s2, j]).filter(([, j]) => j !== (state.planCursor || 0) % p.sessions.length).map(([s2, j]) => `
-          <details class="session">
-            <summary><div><div class="eyebrow">${esc(s2.day || '')}</div><strong>${esc(s2.name.replace(/^Day \d+: /, ''))}</strong></div><span class="muted small nowrap">~${sessionMinutes(s2)} min ▾</span></summary>
-            ${renderSession(s2, j)}
-            <button class="btn block" data-action="start-plan" data-i="${j}">Start this workout instead</button>
-          </details>`).join('')}
-      </section>` : ''}`;
+`;
 }
 
 function placeholder(ex, j) {
@@ -436,6 +516,23 @@ function renderExercise(ex, i) {
 export function mount() {
   justDone = null;
   clearInterval(clock);
+  const strip = document.getElementById('strip');
+  if (strip) {
+    strip.scrollLeft = stripPage * strip.clientWidth;
+    let t;
+    strip.addEventListener('scroll', () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        const page = Math.round(strip.scrollLeft / strip.clientWidth);
+        if (page === stripPage) return;
+        stripPage = page;
+        const pages = strip.querySelectorAll('.strip-page');
+        const label = document.getElementById('strip-month');
+        if (label && pages[page]) label.textContent = monthOf(pages[page].dataset.week);
+        document.querySelectorAll('.strip-dots i').forEach((dot, i) => dot.classList.toggle('on', i === page));
+      }, 80);
+    }, { passive: true });
+  }
   if (state.active && !state.active.editingId) {
     clock = setInterval(() => {
       const el = document.getElementById('clock');
@@ -539,13 +636,12 @@ function saveWorkout() {
     return;
   }
   const prs = newPRs(exercises, a.editingId);
-  const record = { id: a.editingId || a.id, name: a.name, date: a.date, startedAt: a.startedAt, durationMin: a.durationMin, notes: a.notes, planSession: a.planSession, exercises };
+  const record = { id: a.editingId || a.id, name: a.name, date: a.date, startedAt: a.startedAt, durationMin: a.durationMin, notes: a.notes, planSession: a.planSession, planDate: a.planDate || null, exercises };
   if (a.editingId) {
     const idx = state.workouts.findIndex((w) => w.id === a.editingId);
     if (idx >= 0) state.workouts[idx] = record; else state.workouts.push(record);
   } else {
     state.workouts.push(record);
-    if (a.planSession != null && state.plan?.sessions.length) state.planCursor = (a.planSession + 1) % state.plan.sessions.length;
   }
   const edited = !!a.editingId;
   state.active = null;
@@ -582,7 +678,15 @@ function clean(o) {
 // ---------- Actions ----------
 
 export const actions = {
-  'start-plan': (el) => startPlanSession(Number(el.dataset.i)),
+  'start-plan': (el) => startPlanned(el.dataset.date, el.dataset.i),
+  'select-day': (el) => {
+    selected = el.dataset.date;
+    const today = todayStr();
+    // jump the strip to the page holding the chosen day
+    stripPage = PAST_WEEKS + Math.round((parseDate(weekStart(selected)) - parseDate(weekStart(today))) / (7 * 86400000));
+    rerender();
+  },
+  'log-on': (el) => startWorkout({ name: 'Workout', date: el.dataset.date }),
   'start-empty': () => startWorkout({ name: 'Workout' }),
   'edit-event': openEventEditor,
   swap: swapItem,

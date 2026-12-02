@@ -7,7 +7,7 @@
 // Every station is written for the equipment you own, with the closest substitute when you don't
 // have the real thing (no sled → heavy box step-ups / rows, no SkiErg → row, swings or burpees, etc.).
 import { generatePlan, liftAlternatives, liftItem, buildMetcon, FOCUS, SCHEDULE } from './data.js';
-import { daysBetween, addDays, todayStr } from './util.js';
+import { daysBetween, addDays, todayStr, weekStart } from './util.js';
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const rnd = (n, step = 5) => Math.max(step, Math.round(n / step) * step);
@@ -46,16 +46,21 @@ export function phaseTimeline(date) {
 
 export const racePrepOn = (state) => !!state.settings.event?.date && (state.profile.racePrep ?? /hyrox/i.test(state.settings.event.name || ''));
 
+// Phase for a whole Sunday-to-Saturday week, measured from its Sunday so it doesn't change mid-week
+export function weekRaceInfo(state, ws) {
+  return racePrepOn(state) ? raceInfo(state.settings.event, ws) : null;
+}
+
 // Changes every week during race prep, so the plan refreshes as the race gets closer
-export function planKey(state) {
-  if (!racePrepOn(state)) return null;
-  const r = raceInfo(state.settings.event);
+export function planKey(state, ws = weekStart(todayStr())) {
+  const r = weekRaceInfo(state, ws);
   return r ? `${r.phase}-${r.weeks}` : null;
 }
 
-export function buildPlan(state) {
+// Build the plan for the week starting ws (a Sunday); defaults to this week
+export function buildPlan(state, ws = weekStart(todayStr())) {
   const profile = { ...state.profile, units: state.settings.units };
-  const r = racePrepOn(state) ? raceInfo(state.settings.event) : null;
+  const r = weekRaceInfo(state, ws);
   if (!r) return { ...generatePlan(profile), raceKey: null };
   return racePlan(profile, r, state.settings.event);
 }
